@@ -4,7 +4,7 @@ An interactive browser-based visualization of the Milky Way's structure and seas
 
 ## Live Demo
 
-👉 [View the visualization](https://yourusername.github.io/galactic-view/galactic-interactive.html)
+👉 [View the visualization](https://bobmacw.github.io/galactic-view/galactic-interactive.html)
 
 ## What It Shows
 
