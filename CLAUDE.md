@@ -126,14 +126,15 @@ Canvas resize is handled by a `ResizeObserver` with `requestAnimationFrame` debo
 - **No frameworks** — vanilla HTML, CSS, and JavaScript only; no external libraries beyond Google Fonts and the GoatCounter visit-counter script at the end of the file (page visits only; dashboard https://bobmacw.goatcounter.com)
 - **No build step** — file must open directly in a browser with no compilation or bundling
 - **Complete file output** — when generating updates, always output the complete file, not diffs or partial snippets
-- **Versioning** — bump `const VERSION` as the final step of each working session before push
+- **Versioning** — do not change const VERSION unless I ask; I'll ask for the bump when a branch is merged to main.
 - **Observer** — primary use case is 42°N latitude (Newton, MA); all seasonal logic should reflect this
-- **iPad workflow** — file is edited and deployed from iPad via Working Copy; keep file transfer-friendly
+- **iPad workflow** — I work mostly on iPad, editing in GitHub Codespaces through the browser and testing in Safari and Chrome on iPad and Mac.
 - **Coordinate system** — do not change the galactic coordinate convention (+Y north, +X anti-core, +Z toward viewer)
 - **Style** — maintain the existing dark void aesthetic; Cormorant Garamond + Space Mono font pairing is intentional
 - **Comments** — preserve the ═══ section banner style for new code sections
 
 ## Developer Workflow Rules
-- Do not commit, push, or otherwise modify the repository. All version control actions are performed by the developer after reviewing and approving changes.
+- Do not commit, push, merge or create branches unless I explicitly ask in the session
 - Do not modify the VERSION constant in the code unless specifically asked to do so by me
 - Comment extensively, both on the structure purpose of the code - but equally important, the reason(s)  for making the change - e.g. to address an issue, or implement a specific feature or change.
+- Previewing: to preview changes, start a static web server on port 8000 in the background and give me the full forwarded https URL for this Codespace. Keep the port private.
