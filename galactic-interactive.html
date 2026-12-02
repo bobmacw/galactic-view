@@ -196,7 +196,7 @@
 //    Patch — minor bug fixes, smallest increment
 // ═══════════════════════════════════════════════════════════════
 // Simplify earth rendering - remove axix and poles, show shade instead.
-const VERSION = "1.7.3"; // Fix rotAxisN: correct ecliptic-normal rotation by 23.5° toward +X
+const VERSION = "1.7.4"; // Add GoatCounter visit counter (see bottom of file)
 document.getElementById('versionDisplay').textContent = `v${VERSION}`;
 // ═══════════════════════════════════════════════════════════════
 //  3D MATH
@@ -1004,5 +1004,15 @@ window.addEventListener('orientationchange', () => scheduleReset(275));
 // getBoundingClientRect() inside render() returns settled dimensions.
 requestAnimationFrame(() => render());
 </script>
+<!-- ═══════════════════════════════════════════════════════════════
+     ANALYTICS — GoatCounter visit counter (added in v1.7.4)
+     Why: so Bob can see how much traffic the deployed viewer gets.
+     What it sends: page address, referrer, browser and screen size only.
+     No cookies, no personal data. Loaded async at the very end, so it
+     cannot delay or affect rendering. Local previews (localhost) are
+     ignored by GoatCounter automatically.
+     Dashboard: https://bobmacw.goatcounter.com
+     ═══════════════════════════════════════════════════════════════ -->
+<script data-goatcounter="https://bobmacw.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
