@@ -9,7 +9,7 @@ Single-file browser astronomy visualization (`galactic-interactive.html`). No bu
 ```
 galactic-interactive.html   — entire app: HTML + CSS + JS (~900 lines)
 README.md
-gitignore
+.gitignore
 ```
 
 ## Code Structure
