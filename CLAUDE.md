@@ -123,7 +123,7 @@ Canvas resize is handled by a `ResizeObserver` with `requestAnimationFrame` debo
 ## Working Conventions
 
 - **Single file** — keep entire app in `galactic-interactive.html`; do not split into multiple files
-- **No frameworks** — vanilla HTML, CSS, and JavaScript only; no external libraries beyond Google Fonts
+- **No frameworks** — vanilla HTML, CSS, and JavaScript only; no external libraries beyond Google Fonts and the GoatCounter visit-counter script at the end of the file (page visits only; dashboard https://bobmacw.goatcounter.com)
 - **No build step** — file must open directly in a browser with no compilation or bundling
 - **Complete file output** — when generating updates, always output the complete file, not diffs or partial snippets
 - **Versioning** — bump `const VERSION` as the final step of each working session before push
