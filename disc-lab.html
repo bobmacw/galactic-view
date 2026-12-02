@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galactic Disc Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet observatory notebook, matching the Galactic Viewer itself
+   IDEA: a test bench, same scene, swap the disc, judge side by side
+   PICTURE: the live disc render with a stand-in solar system over it
+   COLOUR and TYPE: night palette #03040c, app's season colours; Cormorant Garamond + Space Mono (the app's own)
+   LAYOUT: stage first, control panel beside it on wide screens, below on narrow */
+:root{color-scheme:dark;--bg:#03040c;--panel:#080b18;--line:rgba(200,212,232,.14);--ink:#dfe6f2;--dim:rgba(200,212,232,.62);--acc:#f5c46b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Space Mono",ui-monospace,monospace;overflow-x:clip}
+header{padding:18px max(3vw,16px) 10px;border-bottom:1px solid var(--line)}
+h1{font:500 clamp(26px,3.4vw,36px)/1.05 "Cormorant Garamond",serif;margin:0 0 6px;text-wrap:balance}
+h1 i{color:var(--acc)}
+header p{margin:0;color:var(--dim);font-size:13px;max-width:80ch}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px}
+@media(max-width:1050px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;height:min(62vh,780px);min-height:380px;touch-action:none;cursor:grab}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.ms{position:absolute;right:12px;bottom:10px;font-size:12px;color:var(--dim);pointer-events:none}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:16px 18px 28px}
+@media(max-width:1050px){aside{border-left:0;border-top:1px solid var(--line)}}
+h2{font:500 21px/1.1 "Cormorant Garamond",serif;margin:18px 0 8px;color:var(--ink)}
+h2:first-child{margin-top:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bar{padding:10px max(3vw,16px);border-bottom:1px solid var(--line);background:var(--panel)}
+.seg4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(max-width:560px){.seg4{grid-template-columns:1fr 1fr}}
+.nrow{display:flex;gap:8px;align-items:stretch;margin-top:8px}.nrow .note{flex:1;margin-top:0}#hide{flex:none;text-align:center}
+body.nopanel .wrap{grid-template-columns:minmax(0,1fr)}body.nopanel aside{display:none}body.nopanel .stage{height:min(78vh,900px)}
+.seg.v5{grid-template-columns:repeat(3,1fr)}
+button{font:inherit;font-size:13px;color:var(--ink);background:#0e1326;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:6px 8px;cursor:pointer;text-align:left}
+.seg.v5 button{text-align:center}
+button b{display:block;font-weight:400;color:var(--acc);font-size:12px}
+button[aria-pressed=true]{border-color:var(--acc);background:#1a1a22}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+label{display:grid;grid-template-columns:7.5em 1fr 3em;align-items:center;gap:8px;font-size:13px;color:var(--dim);min-height:40px}
+label output{text-align:right;color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+select{font:inherit;font-size:16px;background:#0e1326;color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:4px 8px;width:100%}
+.row2{display:grid;grid-template-columns:7.5em 1fr;align-items:center;gap:8px;font-size:13px;color:var(--dim);margin:6px 0}
+.chk{display:flex;gap:10px;align-items:center;min-height:40px;font-size:13px;color:var(--dim)}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+.note{font-size:13px;color:var(--ink);background:#0b1020;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+.note em{display:block;font-style:normal;color:var(--acc);margin-top:6px}
+ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim)}
+li{margin:3px 0}
+.small{font-size:12px;color:var(--dim);margin-top:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Galactic disc lab — <i>round 1.7</i></h1>
+  <p>One scene, four disc treatments, from most abstract to most realistic. Tap A–D below to switch. Drag the picture to rotate; scroll down for views and settings. Check each one at every view preset, especially Low and Edge-on.</p>
+</header>
+<nav class="bar">
+  <div class="seg4" id="aps">
+    <button data-ap="lens"><b>A · abstract</b>Soft lens</button>
+    <button data-ap="haze"><b>B</b>Star haze</button>
+    <button data-ap="arms"><b>C</b>Suggested arms</button>
+    <button data-ap="portrait"><b>D · realistic</b>Milky Way portrait</button>
+  </div>
+  <div class="nrow"><div class="note" id="note"></div><button id="hide" aria-pressed="false">Hide controls</button></div>
+</nav>
+<div class="wrap">
+  <div class="stage" id="stage"><canvas id="cv"></canvas><div class="ms" id="ms"></div></div>
+  <aside>
+
+    <h2 style="margin-top:0">View</h2>
+    <div class="seg v5" id="views">
+      <button data-p="90">Face-on</button>
+      <button data-p="45">45°</button>
+      <button data-p="12" data-y="-29">Default</button>
+      <button data-p="8">Low</button>
+      <button data-p="1.5">Edge-on</button>
+      <button data-p="-20">From below</button>
+    </div>
+    <label>Tilt <input type="range" id="pitch" min="-90" max="90" step="0.5"><output id="pitchO"></output></label>
+    <label>Turn <input type="range" id="yaw" min="-180" max="180" step="1"><output id="yawO"></output></label>
+    <label>Zoom <input type="range" id="zoom" min="0.6" max="1.8" step="0.05"><output id="zoomO"></output></label>
+
+    <h2>Disc settings</h2>
+    <label>Haze <input type="range" id="haze" min="0" max="1" step="0.05"><output id="hazeO"></output></label>
+    <label>Brightness <input type="range" id="bright" min="0.3" max="1.8" step="0.05"><output id="brightO"></output></label>
+    <div class="row2">Rim outline
+      <select id="rim"><option value="off">Off</option><option value="faint">Faint</option><option value="orig">As in app now</option></select></div>
+    <div class="row2">Core colour
+      <select id="core"><option value="warm">Warm white</option><option value="gold">Pale gold</option><option value="blue">Blue (app now)</option></select></div>
+    <div class="chk"><input type="checkbox" id="ss"><span>Show stand-in solar system</span></div>
+
+    <h2>Judge each by</h2>
+    <ul>
+      <li>Arrows, Earths and labels stay easy to read on top of it</li>
+      <li>It still reads as a tilted disc with the rim off</li>
+      <li>It holds up at Low and Edge-on</li>
+      <li>It looks like a model, not a to-scale picture</li>
+      <li>It turns smoothly on the iPad (watch the ms figure)</li>
+    </ul>
+    <p class="small">The solar system is a stand-in: its scale, the 60° tilt of Earth's orbit and the arrow directions are approximate. It's there to test readability and in-front/behind hazing, not geometry. Anything on the far side of the disc from you is drawn underneath it and dimmed. Set Haze to 0 to compare. The Sun is a deeper orange here so it stands apart from a yellow core.</p>
+  </aside>
+</div>
+<script>
+{
+const AX=0.5,R=1.32, SUN=[0.58,0,0], DEG=Math.PI/180;
+const S0={ap:'lens',yaw:-29,pitch:12,zoom:1,haze:0.55,bright:1,rim:'off',core:'warm',ss:true};
+const st={...S0};
+const NOTES={
+ lens:['The most abstract option: a soft glowing lens that brightens toward the core, with no structure. It reads plainly as a diagram.','Watch for: whether it still reads as a disc without the rim, especially at Low and Edge-on.'],
+ haze:['A cloud of faint stars with a central bulge. The disc looks made of something but has no structure.','Watch for: grain behind the arrows, and how thick it looks edge-on.'],
+ arms:['A hint of spiral arms over a soft base. It says galaxy without claiming to be a map.','Watch for: whether the arms compete with the arrows and Earths.'],
+ portrait:['Closest to the real Milky Way: a central bar, arms, dark dust lanes and faint rose-tinted star-forming regions. Seen edge-on, the dust becomes a dark band, much like the Milky Way from a dark site.','Watch for: whether it starts to look like a to-scale picture, and whether it gets too busy behind the Earths.']
+};
+const CORE={warm:[255,241,214],gold:[255,222,150],blue:[90,180,255]};
+const SEASON={summer:'#f5a623',autumn:'#bf5230',winter:'#64b5f6',spring:'#a5d6a7'};
+
+/* ---------- random helpers ---------- */
+function rngOf(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
+
+/* ---------- particle sets (cached per approach) ---------- */
+const cache={};
+function gen(ap){
+  if(cache[ap])return cache[ap];
+  const rng=rngOf(ap.length*7919+11), groups=[], add=(name,color,size)=>{const g={name,color,size,p:[]};groups.push(g);return g};
+  const expR=h=>-h*Math.log(1-rng()*(1-Math.exp(-R/h)));
+  const disc=(g,n,h,thick)=>{for(let i=0;i<n;i++){const r=expR(h),a=rng()*2*Math.PI;g.p.push(r*Math.cos(a),gauss(rng)*thick*(1-0.5*r/R),r*Math.sin(a))}};
+  const bulge=(g,n,sx,sy,sz,ang)=>{const c=Math.cos(ang),s=Math.sin(ang);for(let i=0;i<n;i++){const x=gauss(rng)*sx,z=gauss(rng)*sz;g.p.push(x*c-z*s,gauss(rng)*sy,x*s+z*c)}};
+  const pa=1/Math.tan(13*DEG), r0=0.17;
+  const arm=(g,n,phi,wid,thick,dTheta,flat)=>{for(let i=0;i<n;i++){const r=r0+(R-r0)*Math.pow(rng(),0.85),th=phi+Math.log(r/r0)*pa+(dTheta||0),w=wid*(0.6+r);g.p.push(r*Math.cos(th)+gauss(rng)*w,flat?0:gauss(rng)*thick,r*Math.sin(th)+gauss(rng)*w)}};
+  let dust=null;
+  if(ap==='haze'){
+    disc(add('cool','rgba(205,218,255,0.42)',1),2600,0.42,0.03);
+    disc(add('warm','rgba(255,226,190,0.42)',1),1800,0.32,0.025);
+    bulge(add('bulge',null,1.2),900,0.11,0.07,0.11,0);
+  }else if(ap==='arms'){
+    disc(add('warm','rgba(255,226,190,0.30)',1),1800,0.36,0.025);
+    const g=add('arm','rgba(222,230,255,0.55)',1);
+    arm(g,1300,0,0.028,0.022);arm(g,1300,Math.PI,0.028,0.022);
+    const m=add('armMinor','rgba(222,230,255,0.32)',1);
+    arm(m,700,Math.PI/2,0.034,0.022);arm(m,700,3*Math.PI/2,0.034,0.022);
+    bulge(add('bulge',null,1.2),900,0.11,0.07,0.11,0);
+  }else if(ap==='portrait'){
+    disc(add('warm','rgba(255,226,190,0.30)',1),2200,0.36,0.03);
+    const g=add('arm','rgba(222,230,255,0.6)',1);
+    arm(g,1900,0,0.026,0.024);arm(g,1900,Math.PI,0.026,0.024);
+    const m=add('armMinor','rgba(222,230,255,0.36)',1);
+    arm(m,900,Math.PI/2,0.032,0.024);arm(m,900,3*Math.PI/2,0.032,0.024);
+    bulge(add('bulge',null,1.2),1400,0.2,0.065,0.07,27*DEG);
+    const k=add('hii','rgba(238,150,190,0.36)',1.8);
+    for(let c=0;c<20;c++){const phi=(c%4)*Math.PI/2,r=0.3+rng()*0.8,th=phi+Math.log(r/r0)*pa,cx=r*Math.cos(th),cz=r*Math.sin(th);for(let i=0;i<14;i++)k.p.push(cx+gauss(rng)*0.015,gauss(rng)*0.01,cz+gauss(rng)*0.015)}
+    dust={size:3,color:'rgba(0,0,0,0.20)',p:[]};
+    const tmp={p:[]};
+    arm(tmp,1500,0,0.012,0,-0.22,true);arm(tmp,1500,Math.PI,0.012,0,-0.22,true);
+    arm(tmp,600,Math.PI/2,0.014,0,-0.2,true);arm(tmp,600,3*Math.PI/2,0.014,0,-0.2,true);
+    for(let i=0;i<tmp.p.length;i+=3){const r=Math.hypot(tmp.p[i],tmp.p[i+2]);if(r>0.25&&r<R)dust.p.push(tmp.p[i],0,tmp.p[i+2])}
+  }
+  for(const g of groups)g.p=new Float32Array(g.p);
+  if(dust)dust.p=new Float32Array(dust.p);
+  return cache[ap]={groups,dust};
+}
+
+/* ---------- projection (orthographic) ---------- */
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),L=document.createElement('canvas'),lx=L.getContext('2d');
+let W=0,H=0,dpr=1,S=1,ox=0,oy=0,cyw,syw,cp,sp;
+function setRot(){cyw=Math.cos(st.yaw*DEG);syw=Math.sin(st.yaw*DEG);cp=Math.cos(st.pitch*DEG);sp=Math.sin(st.pitch*DEG)}
+function rot(x,y,z){const x1=x*cyw+z*syw,z1=-x*syw+z*cyw;return[x1,y*cp+z1*sp,-y*sp+z1*cp]}
+function P(p){const r=rot(p[0],p[1],p[2]);return[ox+r[0]*S,oy-r[1]*S,r[2]]}
+function viewDir(){return[rot(1,0,0)[2],rot(0,1,0)[2],rot(0,0,1)[2]]}
+let D=[0,0,1];
+function behind(p){
+  if(st.haze<=0||Math.abs(p[1])<1e-5||Math.abs(D[1])<1e-6)return false;
+  if(Math.sign(p[1])!==Math.sign(D[1]))return false;
+  const s=p[1]/D[1],qx=p[0]-s*D[0],qz=p[2]-s*D[2];
+  return Math.hypot(qx,qz)<R;
+}
+
+/* ---------- disc layer ---------- */
+function ring(r){const pts=[];for(let i=0;i<=96;i++){const a=i/96*2*Math.PI;pts.push(P([r*Math.cos(a),0,r*Math.sin(a)]))}return pts}
+function fillPoly(c,pts){c.beginPath();pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath();c.fill()}
+function glow(c,levels,alpha,rgb){
+  for(let k=levels;k>=1;k--){const t=k/levels;c.fillStyle=`rgba(${rgb},${alpha*(0.5+0.5*(1-t))})`;fillPoly(c,ring(R*Math.pow(t,0.9)))}
+}
+function coreGlow(c,rad,a){
+  const o=P([0,0,0]),rgb=CORE[st.core].join(','),g=c.createRadialGradient(o[0],o[1],0,o[0],o[1],rad*S);
+  g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(0.35,`rgba(${rgb},${a*0.45})`);g.addColorStop(1,`rgba(${rgb},0)`);
+  c.fillStyle=g;c.beginPath();c.arc(o[0],o[1],rad*S,0,2*Math.PI);c.fill();
+}
+function drawPts(c,g,px){
+  const rgb=CORE[st.core];
+  c.fillStyle=g.color||`rgba(${rgb[0]},${Math.round(rgb[1]*0.96)},${Math.round(rgb[2]*0.85)},0.26)`;
+  const sz=g.size*px,h=sz/2,a=g.p;
+  for(let i=0;i<a.length;i+=3){const x=a[i],y=a[i+1],z=a[i+2],x1=x*cyw+z*syw,z1=-x*syw+z*cyw;c.fillRect(ox+x1*S-h,oy-(y*cp+z1*sp)*S-h,sz,sz)}
+}
+function renderDisc(){
+  lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,L.width,L.height);
+  lx.globalCompositeOperation='lighter';lx.globalAlpha=Math.min(1,st.bright);
+  const px=Math.max(1,S*0.0042),set=gen(st.ap);
+  if(st.ap==='lens'){glow(lx,30,0.022,'255,205,150');coreGlow(lx,0.32,0.55)}
+  else{glow(lx,18,st.ap==='haze'?0.012:0.010,'255,205,150')}
+  const boost=st.bright>1?st.bright:1;
+  for(let pass=0;pass<(boost>1.4?2:1);pass++)for(const g of set.groups)drawPts(lx,g,px);
+  if(st.ap!=='lens')coreGlow(lx,st.ap==='portrait'?0.2:0.22,0.4);
+  if(set.dust){lx.globalCompositeOperation='destination-out';lx.globalAlpha=1;lx.fillStyle=set.dust.color;const sz=set.dust.size*px,h=sz/2,a=set.dust.p;for(let i=0;i<a.length;i+=3){const q=P([a[i],0,a[i+2]]);lx.fillRect(q[0]-h,q[1]-h,sz,sz)}}
+  lx.globalCompositeOperation='source-over';lx.globalAlpha=1;
+  if(st.rim!=='off'){lx.strokeStyle=st.rim==='orig'?'rgba(245,166,35,0.75)':'rgba(245,166,35,0.28)';lx.lineWidth=1.5*dpr;const pts=ring(R);lx.beginPath();pts.forEach((q,i)=>i?lx.lineTo(q[0],q[1]):lx.moveTo(q[0],q[1]));lx.stroke()}
+}
+
+/* ---------- stand-in solar system ---------- */
+const s60=Math.sin(60*DEG),c60=Math.cos(60*DEG),ER=0.15;
+function orbitPt(th){return[SUN[0]+ER*Math.cos(th),-ER*Math.sin(th)*s60,ER*Math.sin(th)*c60]}
+const EARTHS=[
+  {n:'summer',th:Math.PI,dir:[-0.8,-0.45,0.35],lab:'Summer – S'},
+  {n:'autumn',th:1.5*Math.PI,dir:[-0.1,-1,0.15],lab:'Autumn – SW'},
+  {n:'winter',th:0,dir:[0.75,0.6,0.1],lab:'Winter – ↑'},
+  {n:'spring',th:0.5*Math.PI,dir:[0.05,1,-0.1],lab:'Spring – ↑'}
+];
+function splitSeg(a,b,style,back,front){
+  const parts=[];
+  if((a[1]>0&&b[1]<0)||(a[1]<0&&b[1]>0)){const t=a[1]/(a[1]-b[1]),m=[a[0]+(b[0]-a[0])*t,0,a[2]+(b[2]-a[2])*t];parts.push([a,m],[m,b])}else parts.push([a,b]);
+  for(const [p,q] of parts){const mid=[(p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2];(behind(mid)?back:front).push({k:'seg',a:p,b:q,...style})}
+}
+function scene(){
+  const back=[],front=[],labels=[];
+  splitSeg([0,AX,0],[0,0,0],{c:'rgba(100,181,246,0.75)',w:1.2,dash:[4,5]},back,front);
+  splitSeg([0,0,0],[0,-AX,0],{c:'rgba(239,154,154,0.75)',w:1.2,dash:[4,5]},back,front);
+  for(const [p,c] of [[[0,AX,0],'#64b5f6'],[[0,-AX,0],'#ef9a9a']])(behind(p)?back:front).push({k:'dot',p,r:3.5,c});
+  labels.push({p:[0,AX,0],t:'GAL. NORTH',c:'rgba(100,181,246,0.95)',dy:-14},{p:[0,-AX,0],t:'GAL. SOUTH',c:'rgba(239,154,154,0.95)',dy:20},{p:[0,0,0],t:'GALACTIC CORE',c:'rgba(225,230,245,0.9)',dy:-46});
+  if(st.ss){
+    for(let i=0;i<64;i++)splitSeg(orbitPt(i/64*2*Math.PI),orbitPt((i+1)/64*2*Math.PI),{c:'rgba(165,214,167,0.7)',w:1,dash:[3,4]},back,front);
+    front.push({k:'sun',p:SUN});
+    for(const e of EARTHS){
+      const p=orbitPt(e.th),m=Math.hypot(...e.dir),tip=[p[0]+e.dir[0]/m*0.52,p[1]+e.dir[1]/m*0.52,p[2]+e.dir[2]/m*0.52];
+      splitSeg(p,tip,{c:SEASON[e.n],w:2.6},back,front);
+      (behind(tip)?back:front).push({k:'head',a:p,b:tip,c:SEASON[e.n]});
+      (behind(p)?back:front).push({k:'earth',p,c:SEASON[e.n]});
+      labels.push({p:tip,t:e.lab,c:SEASON[e.n],dy:e.dir[1]>0?-14:22});
+    }
+  }
+  return{back,front,labels};
+}
+function drawItem(it){
+  const c=ctx;
+  if(it.k==='seg'){const a=P(it.a),b=P(it.b);c.strokeStyle=it.c;c.lineWidth=it.w*dpr;c.setLineDash(it.dash?it.dash.map(v=>v*dpr):[]);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([])}
+  else if(it.k==='dot'){const p=P(it.p);c.fillStyle=it.c;c.beginPath();c.arc(p[0],p[1],it.r*dpr,0,2*Math.PI);c.fill()}
+  else if(it.k==='head'){const a=P(it.a),b=P(it.b),ang=Math.atan2(b[1]-a[1],b[0]-a[0]),s=11*dpr;c.fillStyle=it.c;c.beginPath();c.moveTo(b[0],b[1]);c.lineTo(b[0]-s*Math.cos(ang-0.42),b[1]-s*Math.sin(ang-0.42));c.lineTo(b[0]-s*Math.cos(ang+0.42),b[1]-s*Math.sin(ang+0.42));c.closePath();c.fill()}
+  else if(it.k==='earth'){const p=P(it.p),r=7*dpr;c.fillStyle=it.c;c.beginPath();c.arc(p[0],p[1],r,0,2*Math.PI);c.fill();c.strokeStyle='rgba(255,255,255,0.8)';c.lineWidth=1*dpr;c.stroke()}
+  else if(it.k==='sun'){const p=P(it.p),r=24*dpr,g=c.createRadialGradient(p[0],p[1],0,p[0],p[1],r);g.addColorStop(0,'rgba(255,196,96,1)');g.addColorStop(0.35,'rgba(255,140,30,0.7)');g.addColorStop(1,'rgba(255,90,0,0)');c.fillStyle=g;c.beginPath();c.arc(p[0],p[1],r,0,2*Math.PI);c.fill();c.fillStyle='#ffab40';c.beginPath();c.arc(p[0],p[1],6*dpr,0,2*Math.PI);c.fill()}
+}
+
+/* ---------- background stars ---------- */
+const STARS=(()=>{const r=rngOf(42),a=[];for(let i=0;i<320;i++)a.push([r(),r(),r()*1.1+0.3,r()*0.6+0.2]);return a})();
+
+/* ---------- main render ---------- */
+const ms=document.getElementById('ms');
+function render(){
+  if(W<10||H<10)return;
+  const t0=performance.now();
+  setRot();D=viewDir();
+  S=Math.max(20,Math.min(W*0.86/(2*R),(H/2-40*dpr)/AX))*st.zoom;ox=W/2;oy=H/2;
+  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='#03040c';ctx.fillRect(0,0,W,H);
+  for(const s of STARS){ctx.fillStyle=`rgba(255,255,255,${s[3]})`;ctx.fillRect(s[0]*W,s[1]*H,s[2]*dpr,s[2]*dpr)}
+  renderDisc();
+  const sc=scene();
+  ctx.globalAlpha=1-0.65*st.haze;sc.back.forEach(drawItem);
+  ctx.globalAlpha=1;ctx.drawImage(L,0,0);
+  sc.front.forEach(drawItem);
+  ctx.font=`${13*dpr}px "Space Mono", monospace`;ctx.lineJoin='round';ctx.lineWidth=4*dpr;ctx.strokeStyle='rgba(3,4,12,0.85)';ctx.textAlign='center';ctx.shadowColor='rgba(0,0,8,0.95)';ctx.shadowBlur=6*dpr;
+  for(const l of sc.labels){if(!st.ss&&l.t.includes('–'))continue;const p=P(l.p),y=p[1]+l.dy*1.15*dpr;ctx.strokeText(l.t,p[0],y);ctx.fillStyle=l.c;ctx.fillText(l.t,p[0],y)}
+  ctx.shadowBlur=0;
+  ms.textContent=`render ${(performance.now()-t0).toFixed(1)} ms`;
+}
+let queued=false;
+function req(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;render()})}}
+
+/* ---------- sizing ---------- */
+const stage=document.getElementById('stage');
+const ro=new ResizeObserver(()=>{dpr=Math.min(2,window.devicePixelRatio||1);const b=stage.getBoundingClientRect();W=Math.round(b.width*dpr);H=Math.round(b.height*dpr);cv.width=L.width=W;cv.height=L.height=H;req()});
+ro.observe(stage);
+
+/* ---------- controls ---------- */
+const $=id=>document.getElementById(id);
+const fmt={pitch:v=>`${(+v).toFixed(0)}°`,yaw:v=>`${v}°`,zoom:v=>`${(+v).toFixed(2)}×`,haze:v=>`${Math.round(v*100)}%`,bright:v=>`${(+v).toFixed(2)}×`};
+function sync(){
+  for(const k of Object.keys(fmt)){$(k).value=st[k];$(k+'O').textContent=fmt[k](st[k])}
+  $('rim').value=st.rim;$('core').value=st.core;$('ss').checked=st.ss;
+  document.querySelectorAll('#aps button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ap===st.ap));
+  const n=NOTES[st.ap],note=$('note');note.textContent=n[0];const em=document.createElement('em');em.textContent=n[1];note.appendChild(em);
+  req();
+}
+for(const k of Object.keys(fmt))$(k).addEventListener('input',e=>{st[k]=+e.target.value;sync()});
+$('rim').addEventListener('change',e=>{st.rim=e.target.value;sync()});
+$('core').addEventListener('change',e=>{st.core=e.target.value;sync()});
+$('ss').addEventListener('change',e=>{st.ss=e.target.checked;sync()});
+document.querySelectorAll('#aps button').forEach(b=>b.addEventListener('click',()=>{st.ap=b.dataset.ap;try{history.replaceState(null,'','#'+st.ap)}catch(e){}sync()}));
+document.querySelectorAll('#views button').forEach(b=>b.addEventListener('click',()=>{st.pitch=+b.dataset.p;if(b.dataset.y)st.yaw=+b.dataset.y;sync()}));
+let drag=null;
+stage.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];stage.setPointerCapture(e.pointerId);stage.style.cursor='grabbing'});
+stage.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];st.yaw=((st.yaw+dx*0.4+540)%360)-180;st.pitch=Math.max(-90,Math.min(90,st.pitch+dy*0.4));sync()});
+const end=()=>{drag=null;stage.style.cursor='grab'};
+stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
+stage.addEventListener('wheel',e=>{e.preventDefault();st.zoom=Math.max(0.6,Math.min(1.8,st.zoom*(e.deltaY>0?0.95:1.05)));sync()},{passive:false});
+$('hide').addEventListener('click',()=>{const on=document.body.classList.toggle('nopanel');$('hide').textContent=on?'Show controls':'Hide controls';$('hide').setAttribute('aria-pressed',on)});
+function fromHash(){const h=location.hash.slice(1);if(NOTES[h])st.ap=h;sync()}
+window.addEventListener('hashchange',fromHash);
+fromHash();
+}
+</script>
+</body>
+</html>
