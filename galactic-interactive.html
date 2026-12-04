@@ -665,12 +665,15 @@ const stars = Array.from({length: STAR_COUNT}, () => ({
 
 // Shallower tilt (rotX) spreads the disc across the full-width canvas;
 // rotY gives a gentle perspective angle on the galactic plane.
-let rotX = 0.32, rotY = -0.50;
+// rotX lowered 0.32 → 0.21 with the Milky Way portrait disc: a lower,
+// more grazing default view shows the disc's thickness and dust lanes
+// while still looking slightly down on it.
+let rotX = 0.21, rotY = -0.50;
 let zoom = 1.0;
 let dragging = false, lastX = 0, lastY = 0;
 let seasonVisible = [true, true, true, true];
 
-const DEFAULT_RX = 0.32, DEFAULT_RY = -0.50;
+const DEFAULT_RX = 0.21, DEFAULT_RY = -0.50;
 
 // ═══════════════════════════════════════════════════════════════
 //  DISC LAYERING  (in front of / behind the galactic disc)
@@ -951,6 +954,33 @@ function drawShadedSphere(cx, cy, r, L, baseColor) {
   ctx.stroke();
 }
 
+// Find the scale (zoom 1) at which a disc of radius R, seen in the
+// DEFAULT view through project(), spans `frac` of a canvas `w` px wide.
+// Bisection on the projected rim; result cached per (w, R, frac) because
+// it only changes when the canvas is resized.
+let _fitCache = null;
+function fitDiscScale(w, R, frac) {
+  const key = w + '|' + R + '|' + frac;
+  if (_fitCache && _fitCache.key === key) return _fitCache.s;
+  const span = s => {
+    let mn = Infinity, mx = -Infinity;
+    for (let i = 0; i < 96; i++) {
+      const a = i/96*2*Math.PI;
+      const r = applyRot([R*Math.cos(a)*s, 0, R*Math.sin(a)*s], DEFAULT_RX, DEFAULT_RY);
+      const x = project(r, 1, 0, 0)[0];
+      if (x < mn) mn = x; if (x > mx) mx = x;
+    }
+    return mx - mn;
+  };
+  let lo = 1, hi = w*frac/(2*R);        // perspective only ever widens it
+  for (let i = 0; i < 40; i++) {
+    const m = (lo + hi)/2;
+    if (span(m) > w*frac) hi = m; else lo = m;
+  }
+  _fitCache = {key, s: lo};
+  return lo;
+}
+
 // Compute average Z depth of a polygon for painter's algorithm
 function polyDepth(pts3) {
   const rot = pts3.map(p => applyRot(p, rotX, rotY));
@@ -980,18 +1010,29 @@ function render() {
     ctx.fill();
   });
 
-  // Scale so the model fills the full-width canvas at any aspect ratio.
-  // W() * 0.40 prevents over-scaling on very wide screens; H() * 0.44 is the
-  // binding constraint in typical landscape, producing ~7% larger model than
-  // the old sidebar layout. In portrait the W term takes over automatically.
-  const SCALE = Math.min(W() * 0.40, H() * 0.44) * zoom;
-
-  const GAL_R   = 1.15;  // galactic disk radius — larger (+15%)
+  const GAL_R   = 1.32;  // galactic disk radius — 1.15 → 1.32 for the portrait disc, so it dominates the frame
   const CEQ_R   = 0.17;  // celestial equator radius — smaller (-15%)
   const ORBIT_R = 0.15;  // Earth orbit/ecliptic radius — smaller (-15%)
-  const AXIS_L  = 0.62;  // galactic N/S axis — scales with disk
+  const AXIS_L  = 0.50;  // galactic N/S axis — 0.62 → 0.50, keeps GAL. NORTH/SOUTH in frame with the bigger disc
   const ROT_L   = 0.24;  // rotation axis half-length — slightly smaller
   const ARROW_L = 0.52;  // seasonal view arrow length
+
+  // Scale so the galactic disc spans about 86% of the canvas width, but
+  // never taller than the canvas allows.
+  //  • Width: project() applies a perspective whose strength is fixed in
+  //    pixels (PROJ_FOV), so the projected disc is lopsided and wider than
+  //    2·GAL_R·SCALE — the simple W·0.86/(2·GAL_R) ran off the right edge on
+  //    iPad landscape. fitDiscScale() instead finds the scale at which the
+  //    projected rim spans 86% of the width *in the default view*. It uses
+  //    the default view, not the current one, so dragging never changes
+  //    the zoom.
+  //  • Height: SCALE_V_EXT is how far (in unit space) the outermost labels
+  //    reach above/below the centre — GAL. NORTH/SOUTH and the two-line
+  //    Spring/Autumn labels — and SCALE_V_PAD keeps a pixel margin for the
+  //    text, so wide/short canvases are limited by height.
+  const SCALE_V_EXT = 0.80, SCALE_V_PAD = 28;
+  const SCALE = Math.min(fitDiscScale(W(), GAL_R, 0.86),
+                         (H() / 2 - SCALE_V_PAD) / SCALE_V_EXT) * zoom;
 
   // Scale all geometry
   const s = SCALE;
