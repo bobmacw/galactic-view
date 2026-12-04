@@ -884,12 +884,19 @@ function dot(p3, color, r) {
 
 function label(p3, text, color, offx, offy, align, size) {
   const p = proj(p3);
-  ctx.font = (size||11)+'px Space Mono';
+  // Default size 11 → 13 px for readability over the star-filled disc.
+  ctx.font = (size||13)+'px Space Mono';
   ctx.textAlign = align||'center';
   ctx.textBaseline = 'middle';
   // Dark shadow so labels read clearly over any geometry or disc
   ctx.shadowColor = 'rgba(0, 0, 8, 0.95)';
   ctx.shadowBlur = 5;
+  // Dark outline under the fill: the busy, bright disc can sit right
+  // behind any label, and a shadow alone wasn't enough to separate them.
+  ctx.lineWidth = 4;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(3,4,12,0.85)';
+  ctx.strokeText(text, p[0]+(offx||0), p[1]+(offy||0));
   ctx.fillStyle = color||'#fff';
   ctx.fillText(text, p[0]+(offx||0), p[1]+(offy||0));
   ctx.shadowColor = 'transparent';
@@ -1099,8 +1106,9 @@ function render() {
   push(0, () => dot(sv([0, AXIS_L,0]), '#64b5f6', 4), behind([0, AXIS_L,0]));
   push(0, () => dot(sv([0,-AXIS_L,0]), '#ef9a9a', 4), behind([0,-AXIS_L,0]));
   pushLabel(() => {
-    label(sv([0,AXIS_L*1.08,0]),  'GAL. NORTH', '#64b5f6', 0, -s*0.04, 'center', 11);
-    label(sv([0,-AXIS_L*1.08,0]), 'GAL. SOUTH', '#ef9a9a', 0,  s*0.04, 'center', 11);
+    // 11 → 13 px (readability over the portrait disc)
+    label(sv([0,AXIS_L*1.08,0]),  'GAL. NORTH', '#64b5f6', 0, -s*0.04, 'center', 13);
+    label(sv([0,-AXIS_L*1.08,0]), 'GAL. SOUTH', '#ef9a9a', 0,  s*0.04, 'center', 13);
   });
 
   // Z-axis cross line (faint orientation guide only; in the plane → front)
@@ -1231,11 +1239,13 @@ function render() {
       drawShadedSphere(ep_s[0], ep_s[1], 12.75, L, s2.color); // -15% radius
     }, earthBehind);
 
-    // Arrow shaft (split at the plane / disc edge) and arrowhead (by tip)
+    // Arrow shaft (split at the plane / disc edge) and arrowhead (by tip).
+    // Line width 2 → 2.6 (~30% thicker) and head 10 → 11 px so the arrows
+    // hold their own against the bright, textured disc.
     for (const pc of splitSegByDisc(ePos, arrowTip, V, GAL_R)) {
-      push(0, () => drawLine(sv(pc.a), sv(pc.b), s2.color, 2), pc.behind);
+      push(0, () => drawLine(sv(pc.a), sv(pc.b), s2.color, 2.6), pc.behind);
     }
-    push(0, () => drawArrowHead(ePosS, arrowTipS, s2.color, 2, 10), behind(arrowTip));
+    push(0, () => drawArrowHead(ePosS, arrowTipS, s2.color, 2.6, 11), behind(arrowTip));
 
     pushLabel(() => {
       label(arrowTipS, s2.name, s2.color, 0, s*(s2.labelOffY ?? -0.08), 'center', 16);
