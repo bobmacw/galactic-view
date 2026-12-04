@@ -153,6 +153,17 @@
     height: 2px;
   }
 
+  /* Galactic disc swatch: a small, softly glowing disc (warm core fading
+     to a faint starry edge) to match the "Milky Way portrait" disc, which
+     replaced the old orange galactic-plane outline. */
+  .leg-swatch.disc {
+    width: 22px; height: 9px; border-radius: 50%;
+    background: radial-gradient(ellipse at center,
+      rgba(255,241,214,0.95) 0%, rgba(255,214,170,0.55) 30%,
+      rgba(222,230,255,0.22) 65%, rgba(222,230,255,0) 100%);
+    box-shadow: 0 0 6px 1px rgba(255,220,180,0.35);
+  }
+
   .leg-dot {
     width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
   }
@@ -173,8 +184,8 @@
   </div>
   <div class="header-planes">
     <div class="leg-item">
-      <div class="leg-swatch" style="background: rgba(245,166,35,0.9);"></div>
-      Galactic plane
+      <div class="leg-swatch disc"></div>
+      Galactic disc
     </div>
     <div class="leg-item">
       <div class="leg-swatch dashed" style="color: rgba(165,214,167,0.8);"></div>
