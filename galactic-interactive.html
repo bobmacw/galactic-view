@@ -1049,14 +1049,16 @@ function render() {
   const ROT_L   = 0.24;  // rotation axis half-length — slightly smaller
   const ARROW_L = 0.52;  // seasonal view arrow length
 
-  // Scale so the galactic disc spans the full canvas width (fraction
-  // raised 0.86 → 1.0 so the disc fills the frame edge to edge), but
+  // Scale so the galactic disc spans 95% of the canvas width (fraction
+  // raised 0.86 → 1.0 to fill the frame, then trimmed to 0.95 once the
+  // corrected perspective enlarged the near side and pushed the Autumn
+  // and Winter labels off-screen on iPad), but
   // never taller than the canvas allows.
   //  • Width: project() applies a perspective whose strength is fixed in
   //    pixels (PROJ_FOV), so the projected disc is lopsided (near side
   //    larger) and wider than 2·GAL_R·SCALE — the simple
   //    W·0.86/(2·GAL_R) ran off the edges on iPad landscape. fitDiscScale() instead finds the scale at which the
-  //    projected rim spans the full width *in the default view*. It uses
+  //    projected rim spans 95% of the width *in the default view*. It uses
   //    the default view, not the current one, so dragging never changes
   //    the zoom.
   //  • Height: SCALE_V_EXT is how far (in unit space) the outermost labels
@@ -1064,7 +1066,7 @@ function render() {
   //    Spring/Autumn labels — and SCALE_V_PAD keeps a pixel margin for the
   //    text, so wide/short canvases are limited by height.
   const SCALE_V_EXT = 0.80, SCALE_V_PAD = 28;
-  const SCALE = Math.min(fitDiscScale(W(), GAL_R, 1.0),
+  const SCALE = Math.min(fitDiscScale(W(), GAL_R, 0.95),
                          (H() / 2 - SCALE_V_PAD) / SCALE_V_EXT) * zoom;
 
   // Scale all geometry
