@@ -232,9 +232,14 @@ function rotateX(v, a) {
 // rotate + project maths for speed, uses exactly the same projection.
 const PROJ_FOV = 900;
 function project(v, scale, ox, oy) {
-  // Simple perspective projection — depth adds slight foreshortening
+  // Simple perspective projection — depth adds slight foreshortening.
+  // The camera sits at rotated z = +fov looking toward -z: larger rotated z
+  // is NEARER (the painter's sort draws it last), so it must appear LARGER.
+  // This was previously `v[2] + fov`, which reversed the perspective (far
+  // things grew, near things shrank) and made the bigger galactic disc
+  // visibly lopsided. Fixed to `fov - v[2]`; PROJ_FOV itself is unchanged.
   const fov = PROJ_FOV;
-  const z = v[2] + fov;
+  const z = fov - v[2];
   const s = fov / z * scale;
   return [ ox + v[0]*s, oy - v[1]*s, v[2] ]; // -y so +Y is up
 }
@@ -586,11 +591,12 @@ function renderDiscLayer(R, s) {
   const cy = Math.cos(rotY), sy = Math.sin(rotY), cx = Math.cos(rotX), sx = Math.sin(rotX);
   const X0 = ox(), Y0 = oy();
   // Unit-space point → screen [x, y], or null if it falls at/behind the
-  // projection's singularity (possible only at extreme zoom).
+  // projection's singularity (a point near or past the camera, possible
+  // only at high zoom). Must match project(): distance = PROJ_FOV − z.
   const P = (x, y, z) => {
     const x1 = x*cy + z*sy, z1 = -x*sy + z*cy;     // rotateY
     const y2 = y*cx - z1*sx, z2 = y*sx + z1*cx;    // rotateX
-    const d = z2*s + PROJ_FOV;
+    const d = PROJ_FOV - z2*s;
     if (d < 40) return null;
     const k = PROJ_FOV/d*zoom*s;
     return [X0 + x1*k, Y0 - y2*k];
@@ -991,6 +997,8 @@ function fitDiscScale(w, R, frac) {
     for (let i = 0; i < 96; i++) {
       const a = i/96*2*Math.PI;
       const r = applyRot([R*Math.cos(a)*s, 0, R*Math.sin(a)*s], DEFAULT_RX, DEFAULT_RY);
+      // Goes through project() itself, so it always matches the current
+      // (corrected, near-is-larger) perspective.
       const x = project(r, 1, 0, 0)[0];
       if (x < mn) mn = x; if (x > mx) mx = x;
     }
@@ -1045,9 +1053,9 @@ function render() {
   // raised 0.86 → 1.0 so the disc fills the frame edge to edge), but
   // never taller than the canvas allows.
   //  • Width: project() applies a perspective whose strength is fixed in
-  //    pixels (PROJ_FOV), so the projected disc is lopsided and wider than
-  //    2·GAL_R·SCALE — the simple W·0.86/(2·GAL_R) ran off the right edge on
-  //    iPad landscape. fitDiscScale() instead finds the scale at which the
+  //    pixels (PROJ_FOV), so the projected disc is lopsided (near side
+  //    larger) and wider than 2·GAL_R·SCALE — the simple
+  //    W·0.86/(2·GAL_R) ran off the edges on iPad landscape. fitDiscScale() instead finds the scale at which the
   //    projected rim spans the full width *in the default view*. It uses
   //    the default view, not the current one, so dragging never changes
   //    the zoom.
