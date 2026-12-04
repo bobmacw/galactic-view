@@ -1068,22 +1068,27 @@ function render() {
     drawLine(sv([0,0,-GAL_R]), sv([0,0,GAL_R]), 'rgba(245,166,35,0.12)', 1, [6,6]);
   }, false);
 
-  // Core glow — at galactic centre [0,0,0] (in the plane → front)
+  // Core glow — at galactic centre [0,0,0] (in the plane → front).
+  // Warm white (CORE_RGB) instead of the old blue, to match the bulge of
+  // the portrait disc; the old blue clashed with the star colours and with
+  // Winter's blue arrow.
   push(0, () => {
     const cp = proj(sv(CORE_POS));
+    const c = CORE_RGB.join(',');
     const gr = ctx.createRadialGradient(cp[0],cp[1],0,cp[0],cp[1],s*0.14);
-    gr.addColorStop(0,   'rgba(90,180,255,1)');
-    gr.addColorStop(0.25,'rgba(60,140,255,0.8)');
-    gr.addColorStop(0.6, 'rgba(30,80,200,0.3)');
-    gr.addColorStop(1,   'rgba(30,80,200,0)');
+    gr.addColorStop(0,   `rgba(${c},1)`);
+    gr.addColorStop(0.25,`rgba(${c},0.8)`);
+    gr.addColorStop(0.6, `rgba(${c},0.3)`);
+    gr.addColorStop(1,   `rgba(${c},0)`);
     ctx.beginPath(); ctx.arc(cp[0],cp[1],s*0.14,0,Math.PI*2);
     ctx.fillStyle = gr; ctx.fill();
     ctx.beginPath(); ctx.arc(cp[0],cp[1],5,0,Math.PI*2);
-    ctx.fillStyle='#5ab4ff'; ctx.fill();
+    ctx.fillStyle=`rgb(${c})`; ctx.fill();
   }, false);
+  // Core labels: neutral pale (no longer blue) to go with the warm core.
   pushLabel(() => {
-    label(sv(CORE_POS), 'GALACTIC CORE', 'rgba(90,180,255,0.95)', 0, s*-0.24, 'center', 12);
-    label(sv(CORE_POS), '(Sagittarius)', 'rgba(130,190,255,0.6)', 0, s*-0.18, 'center', 10);
+    label(sv(CORE_POS), 'GALACTIC CORE', 'rgba(225,230,245,0.9)', 0, s*-0.24, 'center', 12);
+    label(sv(CORE_POS), '(Sagittarius)', 'rgba(225,230,245,0.6)', 0, s*-0.18, 'center', 10);
   });
 
   // ── Galactic N/S axis ───────────────────────────────────────
@@ -1158,14 +1163,16 @@ function render() {
   // depth 1 so the sun dot renders on top of the Earth dot (depth 0)
   push(1, () => {
     const sp2 = proj(sv(SUN_POS));
+    // Deeper orange than before so the Sun stands apart from the now
+    // warm-white galactic core and the yellow-white disc stars.
     const sg = ctx.createRadialGradient(sp2[0],sp2[1],0,sp2[0],sp2[1],s*0.055);
-    sg.addColorStop(0,   'rgba(255,224,60,1)');
-    sg.addColorStop(0.45,'rgba(255,160,0,0.65)');
-    sg.addColorStop(1,   'rgba(255,100,0,0)');
+    sg.addColorStop(0,   'rgba(255,196,96,1)');
+    sg.addColorStop(0.35,'rgba(255,140,30,0.7)');
+    sg.addColorStop(1,   'rgba(255,90,0,0)');
     ctx.beginPath(); ctx.arc(sp2[0],sp2[1],s*0.055,0,Math.PI*2);
     ctx.fillStyle = sg; ctx.fill();
     ctx.beginPath(); ctx.arc(sp2[0],sp2[1],7,0,Math.PI*2);
-    ctx.fillStyle='#ffe066'; ctx.fill();
+    ctx.fillStyle='#ffab40'; ctx.fill();
     // SUN label removed — the glowing dot is self-evident as the Sun.
   }, false);
 
