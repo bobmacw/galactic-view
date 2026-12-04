@@ -1065,7 +1065,7 @@ function render() {
   //    reach above/below the centre — GAL. NORTH/SOUTH and the two-line
   //    Spring/Autumn labels — and SCALE_V_PAD keeps a pixel margin for the
   //    text, so wide/short canvases are limited by height.
-  const SCALE_V_EXT = 0.80, SCALE_V_PAD = 28;
+  const SCALE_V_EXT = 0.95, SCALE_V_PAD = 28;   // 0.80 → 0.95: the corrected (near-is-larger) perspective pushes the Autumn label further out; 0.80 let it leave the bottom on 1920×1000
   const SCALE = Math.min(fitDiscScale(W(), GAL_R, 0.95),
                          (H() / 2 - SCALE_V_PAD) / SCALE_V_EXT) * zoom;
 
