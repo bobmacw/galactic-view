@@ -673,6 +673,128 @@ let seasonVisible = [true, true, true, true];
 const DEFAULT_RX = 0.32, DEFAULT_RY = -0.50;
 
 // ═══════════════════════════════════════════════════════════════
+//  DISC LAYERING  (in front of / behind the galactic disc)
+//  Why: with a translucent, glowing disc the old single depth-sorted
+//  list can't show what lies on the far side of the disc. The disc is now
+//  a fixed layer and every other item is put in one of two groups:
+//    back  — hidden by the disc from this viewpoint: drawn FIRST, dimmed
+//            (DISC_BACK_ALPHA), so the disc then washes over it;
+//    front — everything else: drawn AFTER the disc.
+//  Labels are drawn last of all so they are never covered.
+//  Rule: a point is "behind" if the straight line from it toward the
+//  viewer crosses the disc plane (y = 0) inside the disc radius.
+//  Lines that cross y = 0 are split there and each part is classified on
+//  its own; a part is split again where its line of sight enters or leaves
+//  the disc, so only the stretch actually covered by the disc is dimmed.
+// ═══════════════════════════════════════════════════════════════
+
+const DISC_BACK_ALPHA = 0.65;   // opacity of items behind the disc
+
+// World-space unit vector pointing from the scene toward the viewer for
+// the current rotation: the rotated depth z' of any point p is dot(p, V)
+// and larger z' is nearer (that is how the painter's sort orders things).
+function viewVector() {
+  return [applyRot([1,0,0], rotX, rotY)[2],
+          applyRot([0,1,0], rotX, rotY)[2],
+          applyRot([0,0,1], rotX, rotY)[2]];
+}
+
+// Where the line of sight from p toward the viewer meets y = 0 (x, z only).
+function sightHit(p, V) {
+  const t = -p[1]/V[1];
+  return [p[0] + t*V[0], p[2] + t*V[2]];
+}
+
+// True if point p (unit space) is hidden by a disc of radius R.
+// Points in the plane, on the viewer's side, or seen exactly edge-on are
+// never behind.
+function isBehindDisc(p, V, R) {
+  if (Math.abs(p[1]) < 1e-9 || Math.abs(V[1]) < 1e-6) return false;
+  if (Math.sign(p[1]) === Math.sign(V[1])) return false;
+  const h = sightHit(p, V);
+  return Math.hypot(h[0], h[1]) < R;
+}
+
+function lerp3(a, b, t) { return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
+
+// Split segment a→b (unit space) into pieces that are each wholly in
+// front of or behind the disc. Returns [{a, b, behind}] in order a→b.
+function splitSegByDisc(a, b, V, R) {
+  // 1. Split where the segment crosses the disc plane y = 0.
+  const halves = [];
+  if ((a[1] > 0 && b[1] < 0) || (a[1] < 0 && b[1] > 0)) {
+    const m = lerp3(a, b, a[1]/(a[1]-b[1])); m[1] = 0;
+    halves.push([a, m], [m, b]);
+  } else halves.push([a, b]);
+
+  const out = [];
+  for (const [p, q] of halves) {
+    const midY = (p[1] + q[1])/2;
+    // On the viewer's side (or edge-on / in-plane): wholly in front.
+    if (Math.abs(midY) < 1e-9 || Math.abs(V[1]) < 1e-6 || Math.sign(midY) === Math.sign(V[1])) {
+      out.push({a: p, b: q, behind: false}); continue;
+    }
+    // 2. The sight-line hit point moves linearly along the part, so the
+    //    covered stretch is where |hp + t·d| < R: a quadratic in t.
+    const hp = sightHit(p, V), hq = sightHit(q, V);
+    const d = [hq[0]-hp[0], hq[1]-hp[1]];
+    const A = d[0]*d[0] + d[1]*d[1], B = 2*(hp[0]*d[0] + hp[1]*d[1]), C = hp[0]*hp[0] + hp[1]*hp[1] - R*R;
+    let t1 = 1, t2 = 0;                          // empty interval by default
+    if (A < 1e-12) { if (C < 0) { t1 = 0; t2 = 1; } }
+    else {
+      const disc = B*B - 4*A*C;
+      if (disc > 0) {
+        const r = Math.sqrt(disc);
+        t1 = Math.max(0, (-B - r)/(2*A)); t2 = Math.min(1, (-B + r)/(2*A));
+      }
+    }
+    if (t1 >= t2) { out.push({a: p, b: q, behind: false}); continue; }
+    const p1 = lerp3(p, q, t1), p2 = lerp3(p, q, t2);
+    if (t1 > 1e-6) out.push({a: p, b: p1, behind: false});
+    out.push({a: p1, b: p2, behind: true});
+    if (t2 < 1 - 1e-6) out.push({a: p2, b: q, behind: false});
+  }
+  return out;
+}
+
+// Split a closed polyline (unit space, last point may repeat the first)
+// into runs that are wholly in front of or behind the disc.
+// Returns [{pts, behind}]; neighbouring pieces of a run are merged so
+// dashed strokes stay continuous.
+function splitLoopByDisc(pts, V, R) {
+  const runs = [];
+  const n = pts.length;
+  for (let i = 0; i < n - 1; i++) {
+    for (const piece of splitSegByDisc(pts[i], pts[i+1], V, R)) {
+      const last = runs[runs.length - 1];
+      if (last && last.behind === piece.behind) last.pts.push(piece.b);
+      else runs.push({pts: [piece.a, piece.b], behind: piece.behind});
+    }
+  }
+  // Join the final run onto the first if the loop closes on the same group.
+  if (runs.length > 1 && runs[0].behind === runs[runs.length-1].behind) {
+    const lastRun = runs.pop();
+    runs[0].pts = lastRun.pts.concat(runs[0].pts.slice(1));
+  }
+  return runs;
+}
+
+// Clip a closed polygon to one side of y = 0 (Sutherland–Hodgman).
+// sign = +1 keeps y ≥ 0, -1 keeps y ≤ 0. Used to split the faint orbit
+// fill into its above- and below-plane halves.
+function clipPolyY(pts, sign) {
+  const out = [];
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i+1)%n];
+    const pin = sign*p[1] >= 0, qin = sign*q[1] >= 0;
+    if (pin) out.push(p);
+    if (pin !== qin) { const m = lerp3(p, q, p[1]/(p[1]-q[1])); m[1] = 0; out.push(m); }
+  }
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════════
 //  DRAW
 // ═══════════════════════════════════════════════════════════════
 
@@ -696,7 +818,15 @@ function drawArrow(p3from, p3to, color, lineW, headSize) {
   ctx.lineWidth = lineW||2;
   ctx.setLineDash([]);
   ctx.stroke();
-  // Arrowhead
+  drawArrowHead(p3from, p3to, color, lineW, headSize);
+}
+
+// Arrowhead only (open V at p3to, pointing along p3from→p3to). Split out
+// of drawArrow so a seasonal arrow's head can be layered (in front of /
+// behind the galactic disc) separately from its shaft.
+function drawArrowHead(p3from, p3to, color, lineW, headSize) {
+  const a = proj(p3from);
+  const b = proj(p3to);
   const angle = Math.atan2(b[1]-a[1], b[0]-a[0]);
   const s = headSize||10;
   ctx.beginPath();
@@ -706,6 +836,7 @@ function drawArrow(p3from, p3to, color, lineW, headSize) {
   ctx.lineTo(b[0]-s*Math.cos(angle+0.38), b[1]-s*Math.sin(angle+0.38));
   ctx.strokeStyle = color;
   ctx.lineWidth = lineW||2;
+  ctx.setLineDash([]);
   ctx.stroke();
 }
 
@@ -867,29 +998,36 @@ function render() {
   function sv(v) { return scale3(v, s); }
   function sp(p) { return scale3(p, s); }  // scale a position
 
-  // ── Build draw list with depth for painter's algorithm ────────
-  const drawList = [];
+  // ── Build draw lists ─────────────────────────────────────────
+  // The galactic disc is no longer a depth-sorted item: it is a fixed
+  // layer (see DISC LAYERING). Every other item goes into `back` (hidden
+  // by the disc from this viewpoint) or `front`; text goes into `labels`.
+  // Draw order: back (dimmed) → disc layer → front → labels.
+  // Within back and front the existing painter's-algorithm sort is kept:
+  // items keep the same depth values they had before the split, and the
+  // stable sort keeps their original order where depths tie.
+  const back = [], front = [], labels = [];
+  const V = viewVector();                       // toward the viewer, world space
+  const behind = p => isBehindDisc(p, V, GAL_R);  // p in unit space
 
-  // Helper to push an item
-  function push(depth, fn) { drawList.push({depth, fn}); }
+  // Push a drawable into the back or front group.
+  function push(depth, fn, isBehind) { (isBehind ? back : front).push({depth, fn}); }
+  // Labels are always drawn last, in the order pushed.
+  function pushLabel(fn) { labels.push(fn); }
+  // Push a line (unit-space endpoints) split at the disc plane and at the
+  // disc's covered stretch; each piece goes to its own group.
+  function pushLine(depth, a, b, color, lw, dash) {
+    for (const pc of splitSegByDisc(a, b, V, GAL_R)) {
+      push(depth, () => drawLine(sv(pc.a), sv(pc.b), color, lw, dash), pc.behind);
+    }
+  }
 
-  // ── Galactic plane: "Milky Way portrait" disc ───────────────
-  // Replaces the old flat gold ellipse (fill + rim outline). The disc is
-  // painted into its own offscreen layer (see GALACTIC DISC section) and
-  // composited here in one drawImage. The rim outline is gone on purpose:
-  // the disc's own brightness falloff now marks its edge.
-  const galPts = makeDisc(0,0,0, GAL_R, GAL_R, 72).map(p=>sv(p));
-  push(polyDepth(galPts.slice(0,4)), () => {
-    renderDiscLayer(GAL_R, s);
-    ctx.drawImage(discCanvas, 0, 0);
-  });
-
-  // Galactic disk faint Z-orientation line
+  // Galactic disk faint Z-orientation line (lies in the plane → front)
   push(0, () => {
     drawLine(sv([0,0,-GAL_R]), sv([0,0,GAL_R]), 'rgba(245,166,35,0.12)', 1, [6,6]);
-  });
+  }, false);
 
-  // Core glow — at galactic centre [0,0,0], distinct amber/orange
+  // Core glow — at galactic centre [0,0,0] (in the plane → front)
   push(0, () => {
     const cp = proj(sv(CORE_POS));
     const gr = ctx.createRadialGradient(cp[0],cp[1],0,cp[0],cp[1],s*0.14);
@@ -901,63 +1039,81 @@ function render() {
     ctx.fillStyle = gr; ctx.fill();
     ctx.beginPath(); ctx.arc(cp[0],cp[1],5,0,Math.PI*2);
     ctx.fillStyle='#5ab4ff'; ctx.fill();
+  }, false);
+  pushLabel(() => {
     label(sv(CORE_POS), 'GALACTIC CORE', 'rgba(90,180,255,0.95)', 0, s*-0.24, 'center', 12);
     label(sv(CORE_POS), '(Sagittarius)', 'rgba(130,190,255,0.6)', 0, s*-0.18, 'center', 10);
   });
 
   // ── Galactic N/S axis ───────────────────────────────────────
-  push(0, () => {
-    drawLine(sv(CORE_POS), sv([0,AXIS_L,0]), 'rgba(100,181,246,0.6)', 1.5, [5,5]);
-    drawLine(sv(CORE_POS), sv([0,-AXIS_L,0]),'rgba(239,154,154,0.6)', 1.5, [5,5]);
-    dot(sv([0,AXIS_L,0]),  '#64b5f6', 4);
-    dot(sv([0,-AXIS_L,0]), '#ef9a9a', 4);
+  // Each half starts at the core (y = 0), so it lies wholly on one side
+  // of the plane; pushLine still splits off the stretch the disc covers.
+  pushLine(0, CORE_POS, [0, AXIS_L,0], 'rgba(100,181,246,0.6)', 1.5, [5,5]);
+  pushLine(0, CORE_POS, [0,-AXIS_L,0], 'rgba(239,154,154,0.6)', 1.5, [5,5]);
+  push(0, () => dot(sv([0, AXIS_L,0]), '#64b5f6', 4), behind([0, AXIS_L,0]));
+  push(0, () => dot(sv([0,-AXIS_L,0]), '#ef9a9a', 4), behind([0,-AXIS_L,0]));
+  pushLabel(() => {
     label(sv([0,AXIS_L*1.08,0]),  'GAL. NORTH', '#64b5f6', 0, -s*0.04, 'center', 11);
     label(sv([0,-AXIS_L*1.08,0]), 'GAL. SOUTH', '#ef9a9a', 0,  s*0.04, 'center', 11);
   });
 
-  // Z-axis cross line (faint orientation guide only)
+  // Z-axis cross line (faint orientation guide only; in the plane → front)
   push(0, () => {
     drawLine(sv([0,0,-GAL_R]), sv([0,0,GAL_R]), 'rgba(245,166,35,0.12)', 1, [6,6]);
-  });
+  }, false);
 
   // ── Earth orbit = ecliptic plane — centred on SUN_POS ─────────
   // This ellipse IS the ecliptic — Earth's seasonal positions lie on it.
   // The separate larger ecliptic disc has been removed as redundant.
-  const orbitPts = makeOrbit(ORBIT_R, 64).map(p=>sv(p));
+  const orbitU   = makeOrbit(ORBIT_R, 64);        // unit space
+  const orbitPts = orbitU.map(p=>sv(p));
 
   // ── Pre-compute orbit screen extents for label placement ───────
   // The ecliptic ring is projected to an ellipse whose screen-space extents
-  // vary with rotation. We measure them once per frame so that the EARTH, SUN,
-  // and ECLIPTIC labels can be positioned OUTSIDE the projected ellipse at all
-  // rotation angles, preventing overlap with the ring line.
-  const _sunScrn   = proj(sv(SUN_POS));
+  // vary with rotation. We measure them once per frame so that the EARTH
+  // label can be positioned OUTSIDE the projected ellipse at all rotation
+  // angles, preventing overlap with the ring line.
   const _projOrbit = orbitPts.map(p => proj(p));
-  let _orbTopY = Infinity, _orbBotY = -Infinity;
-  let _orbFarIdx = 0, _orbFarDist = -Infinity;
-  _projOrbit.forEach((p, i) => {
-    if (p[1] < _orbTopY) _orbTopY = p[1];
-    if (p[1] > _orbBotY) _orbBotY = p[1];
-    // Track the orbit point furthest from the Sun/Earth dot in screen space —
-    // this becomes the anchor for the ECLIPTIC label, keeping it on the ring
-    // rim but as far from the crowded Earth/Sun/label cluster as possible.
-    const dx = p[0] - _sunScrn[0], dy = p[1] - _sunScrn[1];
-    const dist = Math.sqrt(dx*dx + dy*dy);
-    if (dist > _orbFarDist) { _orbFarDist = dist; _orbFarIdx = i; }
-  });
+  let _orbTopY = Infinity;
+  _projOrbit.forEach(p => { if (p[1] < _orbTopY) _orbTopY = p[1]; });
   // Fixed pixel clearance between the ring edge and the nearest label edge.
   // 16 px is enough to read clearly without pushing labels too far at any
   // viewport size (the ring stroke is only 1.4 px wide).
   const RING_PAD = 16;
 
-
-  push(polyDepth(orbitPts.slice(0,4)), () => {
-    drawPoly(orbitPts, 'rgba(165,214,167,0.7)', 'rgba(165,214,167,0.04)', 1.4, [3,4]);
+  // The orbit ring is tilted 60° to the galactic plane, so half of it is
+  // above y = 0 and half below. Its faint fill is clipped into those two
+  // halves and its dashed outline is split into front/behind runs. All
+  // parts keep the ring's original depth so the sort order is unchanged.
+  {
+    const orbitDepth = polyDepth(orbitPts.slice(0,4));
+    const ring = orbitU.slice(0, -1);              // drop repeated closing point
+    for (const sign of [1, -1]) {
+      const half = clipPolyY(ring, sign);
+      if (half.length < 3) continue;
+      const c = half.reduce((acc, p) => add3(acc, p), [0,0,0]).map(v => v/half.length);
+      const halfS = half.map(p => sv(p));
+      push(orbitDepth, () => drawPoly(halfS, null, 'rgba(165,214,167,0.04)'), behind(c));
+    }
+    for (const run of splitLoopByDisc(orbitU, V, GAL_R)) {
+      const runS = run.pts.map(p => proj(sv(p)));
+      push(orbitDepth, () => {
+        ctx.beginPath();
+        ctx.moveTo(runS[0][0], runS[0][1]);
+        for (let i = 1; i < runS.length; i++) ctx.lineTo(runS[i][0], runS[i][1]);
+        ctx.strokeStyle = 'rgba(165,214,167,0.7)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([3,4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }, run.behind);
+    }
     // ECLIPTIC label removed — ring is self-evident.
-  });
+  }
 
   const eu = EARTH_POS;
 
-  // ── Sun — at SUN_POS (offset from galactic core) ────────────
+  // ── Sun — at SUN_POS (in the plane → front) ─────────────────
   // depth 1 so the sun dot renders on top of the Earth dot (depth 0)
   push(1, () => {
     const sp2 = proj(sv(SUN_POS));
@@ -970,9 +1126,9 @@ function render() {
     ctx.beginPath(); ctx.arc(sp2[0],sp2[1],7,0,Math.PI*2);
     ctx.fillStyle='#ffe066'; ctx.fill();
     // SUN label removed — the glowing dot is self-evident as the Sun.
-  });
+  }, false);
 
-  // ── Earth ───────────────────────────────────────────────────
+  // ── Earth (in the plane → front) ────────────────────────────
   push(0, () => {
     const ep = proj(sv(eu));
     const eg = ctx.createRadialGradient(ep[0],ep[1],0,ep[0],ep[1],s*0.055);
@@ -984,6 +1140,9 @@ function render() {
     ctx.fillStyle='#a8d8ea'; ctx.fill();
     ctx.beginPath(); ctx.arc(ep[0],ep[1],6,0,Math.PI*2);
     ctx.strokeStyle='rgba(255,255,255,0.8)'; ctx.lineWidth=1.5; ctx.stroke();
+  }, false);
+  pushLabel(() => {
+    const ep = proj(sv(eu));
     // EARTH label: place above the topmost point of the projected orbit ring.
     // textBaseline is 'middle', so subtract half the font height so the text
     // bottom sits RING_PAD above the ring's highest screen pixel.
@@ -997,12 +1156,18 @@ function render() {
   });
 
   // ── Seasonal view arrows ─────────────────────────────────────
+  // Autumn's Earth sits below the galactic plane and Spring's above it, so
+  // each season's parts are classified separately: the Earth sphere and
+  // its little rotation-axis indicator by the Earth's position, the arrow
+  // shaft and the Sun–Earth tie line piece by piece, the arrowhead by the
+  // arrow tip. All keep the original depth 0 and original order.
   SEASONS.forEach((s2, i) => {
     if (!seasonVisible[i]) return;
     const ePos = earthOnOrbit(s2.orbitAngle, ORBIT_R);
     const ePosS = sv(ePos);
     const arrowTip = nightViewArrow(ePos, scale3(s2.galBias, 0.5), ARROW_L);
     const arrowTipS = sv(arrowTip);
+    const earthBehind = behind(ePos);
 
     // Earth position on orbit
     const capturedEPos = ePos;
@@ -1016,17 +1181,29 @@ function render() {
       const L = applyRot(toSun, rotX, rotY);
       const ep_s = proj(ePosS);
       drawShadedSphere(ep_s[0], ep_s[1], 12.75, L, s2.color); // -15% radius
-      drawArrow(ePosS, arrowTipS, s2.color, 2, 10);
+    }, earthBehind);
+
+    // Arrow shaft (split at the plane / disc edge) and arrowhead (by tip)
+    for (const pc of splitSegByDisc(ePos, arrowTip, V, GAL_R)) {
+      push(0, () => drawLine(sv(pc.a), sv(pc.b), s2.color, 2), pc.behind);
+    }
+    push(0, () => drawArrowHead(ePosS, arrowTipS, s2.color, 2, 10), behind(arrowTip));
+
+    pushLabel(() => {
       label(arrowTipS, s2.name, s2.color, 0, s*(s2.labelOffY ?? -0.08), 'center', 16);
       label(arrowTipS, s2.quadrant, 'rgba(255,255,255,0.75)', 0, s*(s2.quadrantOffY ?? 0.10), 'center', 16);
+    });
 
-      // Small line from sun to Earth position (to show orbital connection)
-      drawLine(sv(SUN_POS), ePosS, 'rgba(255,255,255,0.12)', 1, [2,4]);
+    // Small line from sun to Earth position (to show orbital connection)
+    pushLine(0, SUN_POS, ePos, 'rgba(255,255,255,0.12)', 1, [2,4]);
 
+    push(0, () => {
       // ── Earth rotation axis indicator (all seasons) ──────────────
       // Shows Earth's rotation axis as two short stubs protruding from the
       // north and south poles of the sphere, plus a small CCW curved arrow
       // at the north tip. Same rotAxisN orientation and styling for all seasons.
+      // Grouped with its Earth (same side of the disc) — it is only a few
+      // pixels across.
       {
         // The sphere is drawn at a fixed 15 screen-px radius regardless of
         // zoom. Converting to unit space: poleOffset = (15+margin) / s ensures
@@ -1112,12 +1289,28 @@ function render() {
           ctx.fill();
         }
       }
-    });
+    }, earthBehind);
   });
 
-  // ── Sort by depth and draw ───────────────────────────────────
-  drawList.sort((a,b) => a.depth - b.depth);
-  drawList.forEach(item => item.fn());
+  // ── Draw: back (dimmed) → disc layer → front → labels ─────────
+  const byDepth = (a,b) => a.depth - b.depth;   // stable: ties keep push order
+  back.sort(byDepth);
+  front.sort(byDepth);
+
+  // 1. Items the disc hides, dimmed so the disc reads as lying over them.
+  ctx.globalAlpha = DISC_BACK_ALPHA;
+  back.forEach(item => item.fn());
+  ctx.globalAlpha = 1;
+
+  // 2. The "Milky Way portrait" disc layer (see GALACTIC DISC section).
+  renderDiscLayer(GAL_R, s);
+  ctx.drawImage(discCanvas, 0, 0);
+
+  // 3. Everything in front of the disc.
+  front.forEach(item => item.fn());
+
+  // 4. Labels last, always on top so they stay readable.
+  labels.forEach(fn => fn());
 }
 
 // ═══════════════════════════════════════════════════════════════
