@@ -1013,6 +1013,65 @@ function fitDiscScale(w, R, frac) {
   return lo;
 }
 
+// Find the largest scale (zoom 1) at which the outermost labels, seen in
+// the DEFAULT view through project(), stay at least `pad` px inside the top
+// and bottom of a canvas `h` px tall. Replaces the old fixed height limit
+// (SCALE_V_EXT / SCALE_V_PAD): with perspective, a label's distance from
+// the centre grows faster than the scale, so no single fixed ratio worked
+// for both iPad and wide desktop canvases. Here the real label boxes are
+// projected and tested, mirroring how render() places them:
+//   • GAL. NORTH / GAL. SOUTH — 13 px text at ±AXIS_L·1.08, nudged ∓s·0.04;
+//   • each season's two-line block — 16 px name at s·labelOffY and 16 px
+//     quadrant at s·quadrantOffY from its arrow tip. All four seasons are
+//     always included so toggling one off never changes the size.
+// Labels use textBaseline 'middle', so each line spans y ± size/2.
+// Bisection over [1, sMax]; the caller passes the disc-width fit as sMax,
+// since SCALE is the smaller of the two anyway (and this keeps the search
+// clear of the projection's singularity at very large scales).
+// Cached per (w, h, geometry) because it only changes on resize.
+let _labelFitCache = null;
+function fitLabelScale(w, h, pad, sMax, axisL, orbitR, arrowL) {
+  const key = [w, h, pad, sMax, axisL, orbitR, arrowL].join('|');
+  if (_labelFitCache && _labelFitCache.key === key) return _labelFitCache.s;
+
+  // Unit-space anchors with their per-line offsets (in units of s) and sizes.
+  const items = [
+    {p: [0,  axisL*1.08, 0], lines: [[-0.04, 13]]},   // GAL. NORTH
+    {p: [0, -axisL*1.08, 0], lines: [[ 0.04, 13]]},   // GAL. SOUTH
+  ];
+  SEASONS.forEach(s2 => {
+    const ePos = earthOnOrbit(s2.orbitAngle, orbitR);
+    const tip  = nightViewArrow(ePos, scale3(s2.galBias, 0.5), arrowL);
+    items.push({p: tip, lines: [[s2.labelOffY ?? -0.08, 16], [s2.quadrantOffY ?? 0.10, 16]]});
+  });
+
+  // True if every label line fits inside [pad, h - pad] at scale sc.
+  const fits = sc => {
+    for (const it of items) {
+      const r  = applyRot(scale3(it.p, sc), DEFAULT_RX, DEFAULT_RY);
+      const y0 = h/2 + project(r, 1, 0, 0)[1];      // anchor's canvas y
+      for (const [off, size] of it.lines) {
+        const y = y0 + sc*off;
+        if (y - size/2 < pad || y + size/2 > h - pad) return false;
+      }
+    }
+    return true;
+  };
+
+  let result;
+  if (fits(sMax)) result = sMax;
+  else {
+    let lo = 1, hi = sMax;
+    for (let i = 0; i < 40; i++) {
+      const m = (lo + hi)/2;
+      if (fits(m)) lo = m; else hi = m;
+    }
+    result = lo;
+  }
+  _labelFitCache = {key, s: result};
+  return result;
+}
+
 // Compute average Z depth of a polygon for painter's algorithm
 function polyDepth(pts3) {
   const rot = pts3.map(p => applyRot(p, rotX, rotY));
@@ -1052,22 +1111,23 @@ function render() {
   // Scale so the galactic disc spans 95% of the canvas width (fraction
   // raised 0.86 → 1.0 to fill the frame, then trimmed to 0.95 once the
   // corrected perspective enlarged the near side and pushed the Autumn
-  // and Winter labels off-screen on iPad), but
-  // never taller than the canvas allows.
+  // and Winter labels off-screen on iPad), but never taller than the
+  // canvas allows. Both limits are measured in the DEFAULT view (not the
+  // current one) so dragging never changes the size.
   //  • Width: project() applies a perspective whose strength is fixed in
   //    pixels (PROJ_FOV), so the projected disc is lopsided (near side
-  //    larger) and wider than 2·GAL_R·SCALE — the simple
-  //    W·0.86/(2·GAL_R) ran off the edges on iPad landscape. fitDiscScale() instead finds the scale at which the
-  //    projected rim spans 95% of the width *in the default view*. It uses
-  //    the default view, not the current one, so dragging never changes
-  //    the zoom.
-  //  • Height: SCALE_V_EXT is how far (in unit space) the outermost labels
-  //    reach above/below the centre — GAL. NORTH/SOUTH and the two-line
-  //    Spring/Autumn labels — and SCALE_V_PAD keeps a pixel margin for the
-  //    text, so wide/short canvases are limited by height.
-  const SCALE_V_EXT = 0.95, SCALE_V_PAD = 28;   // 0.80 → 0.95: the corrected (near-is-larger) perspective pushes the Autumn label further out; 0.80 let it leave the bottom on 1920×1000
-  const SCALE = Math.min(fitDiscScale(W(), GAL_R, 0.95),
-                         (H() / 2 - SCALE_V_PAD) / SCALE_V_EXT) * zoom;
+  //    larger) and wider than 2·GAL_R·SCALE. fitDiscScale() finds the
+  //    scale at which the projected rim spans 95% of the width.
+  //  • Height: fitLabelScale() finds the largest scale at which the
+  //    outermost labels (GAL. NORTH/SOUTH and the two-line seasonal label
+  //    blocks, text height included) stay at least LABEL_PAD px inside the
+  //    canvas top and bottom. This replaced a fixed ratio (SCALE_V_EXT /
+  //    SCALE_V_PAD), which could not fit both iPad and wide desktop
+  //    canvases once the perspective was corrected.
+  const LABEL_PAD = 16;
+  const discFit  = fitDiscScale(W(), GAL_R, 0.95);
+  const labelFit = fitLabelScale(W(), H(), LABEL_PAD, discFit, AXIS_L, ORBIT_R, ARROW_L);
+  const SCALE = Math.min(discFit, labelFit) * zoom;
 
   // Scale all geometry
   const s = SCALE;
