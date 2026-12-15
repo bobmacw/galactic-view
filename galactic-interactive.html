@@ -272,30 +272,38 @@ function applyRot(v, rx, ry) {
 
 const DEG = Math.PI/180;
 
-// Ecliptic tilted 60° to galactic plane
-// We tilt around the X axis — ecliptic normal = (0, cos60, -sin60)
+// Ecliptic tilted 60° to galactic plane.
+// The orbit ring is drawn by tilting the XZ circle around the X axis
+// (makeEclipticDisc: y = -z·sin(ECL_TILT), z = z·cos(ECL_TILT)), so the
+// drawn ring is spanned by +X and (0, -sin60, cos60). Its north-side
+// normal is therefore (0, cos60, +sin60).
+// AXIS SIGN FIX (2.0): this used to read (0, cos60, -sin60) — the normal of
+// a ring tilted the other way, not the one actually drawn.
 const ECL_TILT = 60*DEG;
-const eclNormal = normalize([0, Math.cos(ECL_TILT), -Math.sin(ECL_TILT)]);
-// = [0, 0.5, -0.866]
+const eclNormal = normalize([0, Math.cos(ECL_TILT), Math.sin(ECL_TILT)]);
+// = [0, 0.5, 0.866]
 
-// Earth's rotation axis: ecliptic normal rotated exactly 23.5° toward +X.
+// Earth's rotation axis: the drawn orbit's normal rotated exactly 23.5°
+// toward +X.
 //
-// Since eclNormal = [0, cos(ECL_TILT), -sin(ECL_TILT)] has no X component,
+// Since eclNormal = [0, cos(ECL_TILT), sin(ECL_TILT)] has no X component,
 // +X is already perpendicular to eclNormal. A rotation by AXIS_TILT in the
 // plane spanned by {eclNormal, +X} is therefore:
 //
 //   rotAxisN = cos(AXIS_TILT)·eclNormal + sin(AXIS_TILT)·[1,0,0]
 //            = [sin(AXIS_TILT),
 //               cos(AXIS_TILT)·cos(ECL_TILT),
-//              -cos(AXIS_TILT)·sin(ECL_TILT)]
+//              +cos(AXIS_TILT)·sin(ECL_TILT)]
 //
 // This is already unit-length (no normalize needed), and by construction:
 //   dot(rotAxisN, eclNormal) = cos(AXIS_TILT) = cos(23.5°) ≈ 0.9178  ✓
+// AXIS SIGN FIX (2.0): the z term used to be negative, which left the axis
+// about 63° from the drawn orbit's normal instead of 23.5°.
 const AXIS_TILT = 23.5*DEG;
 const rotAxisN = [
   Math.sin(AXIS_TILT),                          // x: sin(23.5°) ≈ 0.3987
   Math.cos(AXIS_TILT) * Math.cos(ECL_TILT),     // y: cos(23.5°)·cos(60°) ≈ 0.4589
- -Math.cos(AXIS_TILT) * Math.sin(ECL_TILT),     // z: -cos(23.5°)·sin(60°) ≈ -0.7950
+  Math.cos(AXIS_TILT) * Math.sin(ECL_TILT),     // z: +cos(23.5°)·sin(60°) ≈ +0.7950
 ];
 const rotAxisS = scale3(rotAxisN, -1);
 
