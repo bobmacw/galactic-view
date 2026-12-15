@@ -774,6 +774,57 @@ function activeSeason(a) {
   return _activeIdx = best;
 }
 
+// ═══════════════════════════════════════════════════════════════
+//  OVERHEAD SKY  (2.0)
+//  Why: the old arrows were hand-tuned "night view" directions blended
+//  with a per-season galactic bias. The arrow now shows something exact:
+//  the observer's ZENITH — what is straight overhead at OBS_HOUR local
+//  time from latitude OBS_LAT — for wherever the Earth is on its orbit.
+//  OBS_LAT and OBS_HOUR are named constants because they are planned to
+//  become user settings in a later release.
+// ═══════════════════════════════════════════════════════════════
+const OBS_LAT  = 42;   // degrees north — Newton, MA
+const OBS_HOUR = 22;   // local time, 10 pm
+
+// Local sky frame for an Earth position ePos (unit space), in galactic
+// coordinates (+X anti-core, +Y galactic north):
+//   Z — zenith, N — north point, E — east point on the horizon;
+//   band — where the bright Milky Way band is centred in that sky
+//          ({v, alt, az} in degrees), or null if it is all below the horizon.
+function skyAt(ePos) {
+  const phi = OBS_LAT*DEG, n = rotAxisN;
+  // Anti-sun direction = local midnight.
+  const a = normalize([ePos[0]-SUN_POS[0], ePos[1]-SUN_POS[1], ePos[2]-SUN_POS[2]]);
+  const an = dot3(a, n);
+  // Midnight meridian: anti-sun direction projected onto the equator.
+  let e = normalize([a[0]-an*n[0], a[1]-an*n[1], a[2]-an*n[2]]);
+  // Turn it back by the hours before midnight (15° per hour); n × e points east.
+  const th = (OBS_HOUR - 24)*15*DEG, e0 = cross3(n, e);
+  e = normalize([0,1,2].map(i => Math.cos(th)*e[i] + Math.sin(th)*e0[i]));
+  // Tilt up from the equator by the latitude to reach the zenith.
+  const Z = [0,1,2].map(i =>  Math.cos(phi)*e[i] + Math.sin(phi)*n[i]);
+  const N = [0,1,2].map(i => -Math.sin(phi)*e[i] + Math.cos(phi)*n[i]);
+  const E = cross3(N, Z);
+  // Bright band: light-weighted centre of the visible Milky Way. Sample the
+  // galactic plane every 2° of longitude l (direction g; l = 0 is the core),
+  // weight by brightness (a floor plus a bump toward the core) and by
+  // altitude (dimmed near the horizon), skipping points below 3°.
+  let acc = [0,0,0], any = false;
+  for (let l = 0; l < 360; l += 2) {
+    const g = [-Math.cos(l*DEG), 0, Math.sin(l*DEG)], sa = dot3(g, Z);
+    if (sa < Math.sin(3*DEG)) continue;
+    const ll = ((l + 180) % 360) - 180;
+    const w = (0.25 + Math.exp(-((ll/35)**2))) * Math.pow(sa, 0.6);
+    acc = [acc[0]+w*g[0], acc[1]+w*g[1], acc[2]+w*g[2]]; any = true;
+  }
+  let band = null;
+  if (any) {
+    const v = normalize(acc);
+    band = {v, alt: Math.asin(dot3(v, Z))/DEG, az: (Math.atan2(dot3(v, E), dot3(v, N))/DEG + 360) % 360};
+  }
+  return {Z, N, E, band};
+}
+
 // Set by render() each frame, used to hit-test and drag the Earth.
 let earthScreen = null, lastScale = 1;
 // Orbit angle whose projected point (of 720 round the orbit) is nearest
@@ -1196,7 +1247,7 @@ function render() {
   // ORBIT_R (Earth orbit radius, 0.15) is now module-level — see GEOMETRY.
   const AXIS_L  = 0.50;  // galactic N/S axis — 0.62 → 0.50, keeps GAL. NORTH/SOUTH in frame with the bigger disc
   const ROT_L   = 0.24;  // rotation axis half-length — slightly smaller
-  const ARROW_L = 0.52;  // seasonal view arrow length
+  const ARROW_L = 0.52;  // overhead arrow length
 
   // Scale so the galactic disc spans 95% of the canvas width (fraction
   // raised 0.86 → 1.0 to fill the frame, then trimmed to 0.95 once the
@@ -1412,7 +1463,8 @@ function render() {
     const s2 = SEASONS[_act];
     const ePos = earthOnOrbit(earthAngle, ORBIT_R);
     const ePosS = sv(ePos);
-    const arrowTip = nightViewArrow(ePos, scale3(s2.galBias, 0.5), ARROW_L);
+    // (2.0) The arrow points straight overhead: Earth + zenith × ARROW_L.
+    const arrowTip = add3(ePos, scale3(skyAt(ePos).Z, ARROW_L));
     const arrowTipS = sv(arrowTip);
     const earthBehind = behind(ePos);
 
