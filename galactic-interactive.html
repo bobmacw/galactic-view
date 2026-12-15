@@ -759,7 +759,10 @@ const stars = Array.from({length: STAR_COUNT}, () => ({
 // more grazing default view shows the disc's thickness and dust lanes
 // while still looking slightly down on it.
 let rotX = 0.21, rotY = -0.50;
-let zoom = 1.0;
+// (2.0) Opening zoom: up to DEFAULT_ZOOM, a little closer than the fitted
+// size; fitDefaultZoom() steps it back until every season name fits.
+const DEFAULT_ZOOM = 1.11;
+let zoom = DEFAULT_ZOOM;
 let dragging = false, lastX = 0, lastY = 0;
 
 const DEFAULT_RX = 0.21, DEFAULT_RY = -0.50;
@@ -893,6 +896,9 @@ function updateSkyCard(season) {
 
 // Set by render() each frame, used to hit-test and drag the Earth.
 let earthScreen = null, lastScale = 1;
+// Screen positions of the four season names (set by render(), checked by
+// fitDefaultZoom()).
+let _seasonTipsS = [];
 // Orbit angle whose projected point (of 720 round the orbit) is nearest
 // the pointer — dragging the Earth slides it along its orbit.
 function angleFromPointer(px, py) {
@@ -1522,6 +1528,7 @@ function render() {
   // the others are drawn at 45% opacity. All 17 px.
   const _act = activeSeason(earthAngle);
   updateSkyCard(SEASONS[_act]);
+  _seasonTipsS = [];
   SEASONS.forEach((s3, j) => {
     const p3 = earthOnOrbit(s3.orbitAngle, ORBIT_R);
     const on = j === _act;
@@ -1532,6 +1539,7 @@ function render() {
 
     const tip3 = sv(seasonArrowTip(s3, ORBIT_R, ARROW_L));
     const tp = proj(tip3), DY = tp[1] > proj(sv(p3))[1] ? SEASON_NAME_DY : -SEASON_NAME_DY;
+    _seasonTipsS.push([tp[0], tp[1] + DY]);
     pushLabel(() => {
       if (on) {
         ctx.font = '17px Space Mono';
@@ -1760,12 +1768,32 @@ canvas.addEventListener('touchstart', onTouchStart, {passive: false});
 canvas.addEventListener('touchmove', onTouchMove, {passive: false});
 canvas.addEventListener('touchend', onTouchEnd);
 
-// Full reset — mirrors what page load does: restore default view state then render.
-// Used by the resize/orientationchange handlers so that a window resize in Safari
-// produces an identical result to a manual page refresh.
-function fullReset() {
-  rotX = DEFAULT_RX; rotY = DEFAULT_RY; zoom = 1.0;
+// ── Opening view (2.0) ───────────────────────────────────────
+// Start at DEFAULT_ZOOM and step down 0.01 at a time (not below 0.9) until
+// every season name is at least 70 px from the left/right edges and 24 px
+// from the top/bottom of the canvas. _fitState remembers the fitted view
+// so later refits (Details panel opening/closing) only happen while the
+// user hasn't moved the view since.
+let _fitState = null;
+function fitDefaultZoom() {
+  const mx = 70, my = 24;
+  for (zoom = DEFAULT_ZOOM; zoom > 0.9; zoom = Math.round((zoom - 0.01)*100)/100) {
+    render();
+    const cw = canvas.width, ch = canvas.height;
+    if (_seasonTipsS.every(p => p[0] > mx && p[0] < cw - mx && p[1] > my && p[1] < ch - my)) break;
+  }
   render();
+  _fitState = [rotX, rotY, zoom];
+}
+// True while the user hasn't rotated or zoomed since the last fit.
+const viewUntouched = () => _fitState && _fitState[0] === rotX && _fitState[1] === rotY && _fitState[2] === zoom;
+
+// Full reset — mirrors what page load does: restore the default view and
+// refit the zoom. Used by the resize/orientationchange handlers so that a
+// window resize in Safari produces an identical result to a manual refresh.
+function fullReset() {
+  rotX = DEFAULT_RX; rotY = DEFAULT_RY;
+  fitDefaultZoom();
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1807,7 +1835,9 @@ const help = document.getElementById('help'), howto = document.getElementById('h
 function setHelp(open) {
   help.hidden = !open; howto.setAttribute('aria-expanded', open);
   try { localStorage.setItem('gv_help_seen', '1'); } catch (e) {}
-  requestAnimationFrame(() => render());   // the canvas area changed size
+  // The canvas area changed size: refit if the view is still the fitted
+  // one, otherwise just redraw so the user's own view is kept.
+  requestAnimationFrame(() => viewUntouched() ? fitDefaultZoom() : render());
 }
 howto.addEventListener('click', () => setHelp(help.hidden));
 document.getElementById('helpX').addEventListener('click', () => setHelp(false));
@@ -1815,7 +1845,7 @@ document.getElementById('helpX').addEventListener('click', () => setHelp(false))
 
 // Initial render — one rAF lets the browser complete layout so
 // getBoundingClientRect() inside render() returns settled dimensions.
-requestAnimationFrame(() => render());
+requestAnimationFrame(() => fitDefaultZoom());
 </script>
 <!-- ═══════════════════════════════════════════════════════════════
      ANALYTICS — GoatCounter visit counter (added in v1.7.4)
