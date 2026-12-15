@@ -392,61 +392,30 @@ function makeOrbit(r, n) {
   return makeEclipticDisc(SUN_POS, r, n);
 }
 
-// ── Seasonal Earth positions & night-view arrows ───────────────
-// Seasons: Earth orbits sun. The orbit is in the ecliptic plane.
-// Season angle = position on ecliptic orbit.
-// Night-view = anti-sun direction + galactic-latitude bias.
-
+// ── Seasons ────────────────────────────────────────────────────
+// The four solstice/equinox positions of Earth on its orbit (the orbit is
+// in the ecliptic plane; angle = position on it, decreasing with time).
+// (2.0) Each season keeps only its name, colour and orbit angle. The old
+// per-season night-view tuning (galBias), compass suffixes ("Summer - S"),
+// quadrant text ("Down / In") and label offsets are gone: the arrow now
+// comes from the observer's actual sky (see OVERHEAD SKY).
 const SEASONS = [
-  {
-    name: 'Summer - S', color: '#f5a623',
-    // Summer: sun in Gemini/anti-core direction. Earth on core side (-X of sun).
-    // Night side faces away from sun = toward core (-X direction).
-    // Core sits low in galactic south at 42°N → strong -Y bias.
-    orbitAngle: Math.PI,       // Earth at -X side of sun
-    galBias: [0, -1.2, 0],     // strongly toward galactic south (-Y)
-    quadrant: 'Down / In',
-    // Arrow points down → both labels below tip. Name on top (smaller +offset),
-    // quadrant directly beneath it. Consistent two-line block for all down arrows.
-    labelOffY: 0.07,           // name just below tip (top of two-line block)
-    quadrantOffY: 0.14,        // quadrant below name (bottom of two-line block)
-  },
-  {
-    name: 'Autumn - SW', color: '#bf5230',
-    // Autumn: Earth at +Z side of ecliptic after tilt → raw anti-sun has -Y component.
-    // Core still accessible but setting. Still Down/In — reinforce with strong -Y.
-    orbitAngle: Math.PI*0.5,   // Earth at +Z ecliptic → tilts to -Y after ECL_TILT
-    galBias: [0, -1.5, 0],     // strongly toward galactic south to overcome tilt
-    quadrant: 'Down / In',
-    // Arrow points down → same two-line block layout as Summer.
-    labelOffY: 0.07,           // name just below tip (top of two-line block)
-    quadrantOffY: 0.14,        // quadrant below name (bottom of two-line block)
-  },
-  {
-    name: 'Winter - ↑', color: '#64b5f6',
-    // Winter: sun in Sagittarius/core direction. Earth on anti-core side (+X of sun).
-    // Night side faces away from sun = toward anti-core (+X).
-    // Anti-core rides high toward galactic north at 42°N → strong +Y bias.
-    orbitAngle: 0,             // Earth at +X side of sun
-    galBias: [0, 1.2, 0],      // strongly toward galactic north (+Y)
-    quadrant: 'Up / Out',
-    // Arrow points up → both labels above tip. Name on top (more negative offset),
-    // quadrant directly beneath it. Consistent two-line block for all up arrows.
-    labelOffY: -0.14,          // name further above tip (top of two-line block)
-    quadrantOffY: -0.07,       // quadrant just above tip (bottom of two-line block)
-  },
-  {
-    name: 'Spring - ↑', color: '#a5d6a7',
-    // Spring: Earth at -Z ecliptic → raw anti-sun has +Y component after tilt.
-    // Galactic north pole nearly overhead. Up/Out polar view → strong +Y.
-    orbitAngle: Math.PI*1.5,   // Earth at -Z ecliptic → tilts to +Y after ECL_TILT
-    galBias: [0, 1.8, 0],      // very strongly toward galactic north pole
-    quadrant: 'Up / Out (polar)',
-    // Arrow points up → same two-line block layout as Winter.
-    labelOffY: -0.14,          // name further above tip (top of two-line block)
-    quadrantOffY: -0.07,       // quadrant just above tip (bottom of two-line block)
-  },
+  { name: 'Summer', color: '#f5a623', orbitAngle: Math.PI     },  // Earth on the core side of the Sun (-X)
+  { name: 'Autumn', color: '#bf5230', orbitAngle: Math.PI*0.5 },  // Earth on the +Z side of the orbit (below the plane)
+  { name: 'Winter', color: '#64b5f6', orbitAngle: 0           },  // Earth on the anti-core side (+X)
+  { name: 'Spring', color: '#a5d6a7', orbitAngle: Math.PI*1.5 },  // Earth on the -Z side (above the plane)
 ];
+
+// Season names sit this many px beyond their season-position arrow tips
+// (above the tip if that arrow points up the screen, below if down).
+const SEASON_NAME_DY = 18;
+// Unit-space tip of the overhead arrow at a season's own orbit position
+// (anchor for its name). skyAt() is defined in OVERHEAD SKY; this is only
+// called at render/fit time, after everything is defined.
+function seasonArrowTip(season, orbitR, arrowL) {
+  const p3 = earthOnOrbit(season.orbitAngle, orbitR);
+  return add3(p3, scale3(skyAt(p3).Z, arrowL));
+}
 
 // Earth orbit / ecliptic radius in unit space. Module-level (it used to be a
 // render() local) because the moving Earth's hit-testing and the sky card
@@ -464,18 +433,6 @@ function earthOnOrbit(angle, orbitR) {
   return [SUN_POS[0]+x, SUN_POS[1]+y, SUN_POS[2]+z];
 }
 
-// Compute night-view arrow for a season
-function nightViewArrow(earthPos, galBias, arrowLen) {
-  // Raw anti-sun direction
-  const raw = normalize([
-    earthPos[0]-SUN_POS[0],
-    earthPos[1]-SUN_POS[1],
-    earthPos[2]-SUN_POS[2]
-  ]);
-  // Blend with galactic bias
-  const blended = normalize(add3(raw, galBias));
-  return add3(earthPos, scale3(blended, arrowLen));
-}
 
 // ═══════════════════════════════════════════════════════════════
 //  GALACTIC DISC — "MILKY WAY PORTRAIT"
@@ -1162,10 +1119,11 @@ function fitDiscScale(w, R, frac) {
 // for both iPad and wide desktop canvases. Here the real label boxes are
 // projected and tested, mirroring how render() places them:
 //   • GAL. NORTH / GAL. SOUTH — 13 px text at ±AXIS_L·1.08, nudged ∓s·0.04;
-//   • each season's two-line block — 16 px name at s·labelOffY and 16 px
-//     quadrant at s·quadrantOffY from its arrow tip. All four seasons are
-//     always included so toggling one off never changes the size.
-// Labels use textBaseline 'middle', so each line spans y ± size/2.
+//   • (2.0) each season name — 17 px, SEASON_NAME_DY px beyond its own
+//     season-position overhead arrow tip (above if that arrow points up the
+//     screen, below if down). Tested at the active season's pill height
+//     (28 px) for all four, so the size doesn't depend on the date.
+// Labels use textBaseline 'middle', so each spans y ± height/2.
 // Bisection over [1, sMax]; the caller passes the disc-width fit as sMax,
 // since SCALE is the smaller of the two anyway (and this keeps the search
 // clear of the projection's singularity at very large scales).
@@ -1175,26 +1133,29 @@ function fitLabelScale(w, h, pad, sMax, axisL, orbitR, arrowL) {
   const key = [w, h, pad, sMax, axisL, orbitR, arrowL].join('|');
   if (_labelFitCache && _labelFitCache.key === key) return _labelFitCache.s;
 
-  // Unit-space anchors with their per-line offsets (in units of s) and sizes.
-  const items = [
-    {p: [0,  axisL*1.08, 0], lines: [[-0.04, 13]]},   // GAL. NORTH
-    {p: [0, -axisL*1.08, 0], lines: [[ 0.04, 13]]},   // GAL. SOUTH
-  ];
-  SEASONS.forEach(s2 => {
-    const ePos = earthOnOrbit(s2.orbitAngle, orbitR);
-    const tip  = nightViewArrow(ePos, scale3(s2.galBias, 0.5), arrowL);
-    items.push({p: tip, lines: [[s2.labelOffY ?? -0.08, 16], [s2.quadrantOffY ?? 0.10, 16]]});
-  });
+  // Canvas y (relative to the centre) of a unit-space point in the default view.
+  const yOf = (p, sc) => project(applyRot(scale3(p, sc), DEFAULT_RX, DEFAULT_RY), 1, 0, 0)[1];
+  const seasons = SEASONS.map(s2 => ({
+    e: earthOnOrbit(s2.orbitAngle, orbitR), tip: seasonArrowTip(s2, orbitR, arrowL)
+  }));
+  // Label boxes [centre y, height] at scale sc.
+  const boxes = sc => {
+    const out = [
+      [yOf([0,  axisL*1.08, 0], sc) - sc*0.04, 13],   // GAL. NORTH
+      [yOf([0, -axisL*1.08, 0], sc) + sc*0.04, 13],   // GAL. SOUTH
+    ];
+    for (const ss of seasons) {
+      const ty = yOf(ss.tip, sc), DY = ty > yOf(ss.e, sc) ? SEASON_NAME_DY : -SEASON_NAME_DY;
+      out.push([ty + DY, 28]);
+    }
+    return out;
+  };
 
-  // True if every label line fits inside [pad, h - pad] at scale sc.
+  // True if every label box fits inside [pad, h - pad] at scale sc.
   const fits = sc => {
-    for (const it of items) {
-      const r  = applyRot(scale3(it.p, sc), DEFAULT_RX, DEFAULT_RY);
-      const y0 = h/2 + project(r, 1, 0, 0)[1];      // anchor's canvas y
-      for (const [off, size] of it.lines) {
-        const y = y0 + sc*off;
-        if (y - size/2 < pad || y + size/2 > h - pad) return false;
-      }
+    for (const [cy, size] of boxes(sc)) {
+      const y = h/2 + cy;
+      if (y - size/2 < pad || y + size/2 > h - pad) return false;
     }
     return true;
   };
@@ -1444,6 +1405,12 @@ function render() {
   // (2.0) The four seasonal Earths are gone; each season's position is
   // marked by a small dot in its colour (3 px), the active season's dot
   // larger (5 px) with a 9 px ring.
+  //
+  // Season names (2.0): all four, each placed beyond its OWN season-position
+  // overhead arrow tip — above it if that arrow points up the screen, below
+  // if down — so they stay put while the Earth moves. The active season's
+  // name is full strength on a rounded dark pill outlined in its colour;
+  // the others are drawn at 45% opacity. All 17 px.
   const _act = activeSeason(earthAngle);
   SEASONS.forEach((s3, j) => {
     const p3 = earthOnOrbit(s3.orbitAngle, ORBIT_R);
@@ -1452,6 +1419,25 @@ function render() {
       const q = dot(sv(p3), s3.color, on ? 5 : 3);
       if (on) { ctx.beginPath(); ctx.arc(q[0], q[1], 9, 0, Math.PI*2); ctx.strokeStyle = s3.color; ctx.lineWidth = 1.5; ctx.stroke(); }
     }, behind(p3));
+
+    const tip3 = sv(seasonArrowTip(s3, ORBIT_R, ARROW_L));
+    const tp = proj(tip3), DY = tp[1] > proj(sv(p3))[1] ? SEASON_NAME_DY : -SEASON_NAME_DY;
+    pushLabel(() => {
+      if (on) {
+        ctx.font = '17px Space Mono';
+        const tw = ctx.measureText(s3.name).width, pw = tw + 22, ph = 28;
+        const px = tp[0] - pw/2, py = tp[1] + DY - ph/2;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(px, py, pw, ph, 14); else ctx.rect(px, py, pw, ph);
+        ctx.fillStyle = 'rgba(8,11,24,0.85)'; ctx.fill();
+        ctx.lineWidth = 1.6; ctx.strokeStyle = s3.color; ctx.stroke();
+        label(tip3, s3.name, s3.color, 0, DY, 'center', 17);
+      } else {
+        ctx.globalAlpha = 0.45;
+        label(tip3, s3.name, s3.color, 0, DY, 'center', 17);
+        ctx.globalAlpha = 1;
+      }
+    });
   });
 
   // ── The moving Earth and its arrow ───────────────────────────
@@ -1489,11 +1475,6 @@ function render() {
       push(0, () => drawLine(sv(pc.a), sv(pc.b), s2.color, 2.6), pc.behind);
     }
     push(0, () => drawArrowHead(ePosS, arrowTipS, s2.color, 2.6, 11), behind(arrowTip));
-
-    pushLabel(() => {
-      label(arrowTipS, s2.name, s2.color, 0, s*(s2.labelOffY ?? -0.08), 'center', 16);
-      label(arrowTipS, s2.quadrant, 'rgba(255,255,255,0.75)', 0, s*(s2.quadrantOffY ?? 0.10), 'center', 16);
-    });
 
     // Remember where the Earth is on screen (for hit-testing the drag).
     earthScreen = proj(ePosS);
