@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Galactic Geometry — Interactive 3D</title>
+<title>The Milky Way Through the Seasons — Galactic Geometry</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300&family=Space+Mono:wght@400;700&display=swap');
 
@@ -61,20 +61,23 @@
 
   .header-info {
     font-family: 'Cormorant Garamond', serif;
-    font-size: 1.1rem;
-    line-height: 0.975;
-    color: rgba(200, 212, 232, 0.85);
+    font-size: 1.2rem;            /* 2.0: brighter, larger header text */
+    font-weight: 500;
+    line-height: 1.12;
+    color: #e4eaf4;
     text-align: center;
-    width: 34em;
+    width: 31em;
+    max-width: 46vw;
     text-wrap: balance;
   }
   .header-info-sub {
     font-family: 'Cormorant Garamond', serif;
-    font-size: 1.0rem;
-    line-height: 1.5;
-    color: rgba(200, 212, 232, 0.85);
+    font-size: 1.12rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: #f0d9a0;               /* 2.0: the arrow's meaning, in gold */
     text-align: center;
-    margin-top: 0.25em;
+    margin-top: 0.3em;
   }
 
   .header-planes {
@@ -84,21 +87,13 @@
     flex-shrink: 0;
   }
 
-  header h1 {
-    font-family: 'Cormorant Garamond', serif;
-    font-weight: 300;
-    font-size: 1.35rem;
-    letter-spacing: 0.04em;
-    color: #fff;
-    white-space: nowrap;
-  }
-
-  header h1 em { font-style: italic; color: #e8c87a; }
+  /* (2.0) The old "Galactic Geometry — Interactive" h1 and its yellow
+     italic are gone; the title now lives in the masthead (below). */
 
   header p {
-    font-size: 0.6rem;
-    letter-spacing: 0.14em;
-    color: var(--label);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    color: #b8c4d8;
     text-transform: uppercase;
   }
 
@@ -135,9 +130,9 @@
     display: flex;
     align-items: center;
     gap: 9px;
-    margin-bottom: 8px;
-    font-size: 0.80rem;
-    color: var(--label);
+    margin-bottom: 2px;
+    font-size: 0.86rem;
+    color: #c8d2e4;
     line-height: 1.4;
     white-space: nowrap;
   }
@@ -193,20 +188,46 @@
   .sc-row { display: grid; grid-template-columns: 6.9em auto; gap: 8px; margin-top: 6px; }
   .sc-over, .sc-band { white-space: pre; }
   .sc-k { font-family: 'Space Mono', monospace; font-weight: 400; font-size: 1.02rem; color: #e8c87a; padding-top: 2px; }
+  /* ── Header layout (2.0) ──
+     Masthead: the title centred on a thin gold line that fades toward both
+     edges. Below it, three columns: observer/version, instructions, legend. */
+  .masthead { position: relative; z-index: 2; display: flex; align-items: center; gap: 18px; padding: 6px 24px 0; background: var(--panel); flex-shrink: 0; }
+  .masthead .mh-line { flex: 1; height: 1px; }
+  .masthead .mh-line.l { background: linear-gradient(90deg, rgba(232,200,122,0) 0%, rgba(232,200,122,.35) 40%, rgba(240,212,140,.9) 100%); box-shadow: 0 0 8px rgba(232,200,122,.3); }
+  .masthead .mh-line.r { background: linear-gradient(270deg, rgba(232,200,122,0) 0%, rgba(232,200,122,.35) 40%, rgba(240,212,140,.9) 100%); box-shadow: 0 0 8px rgba(232,200,122,.3); }
+  .masthead h1 { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 1.12rem; line-height: 1.1; letter-spacing: 0.08em; color: #fff; white-space: nowrap; margin: 0; }
+  header { padding-top: 8px; }
+  /* Wide screens: CSS grid with the middle column centred on the page, so
+     the instructions line up under the masthead title. */
+  @media (min-width: 1001px) {
+    header { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); column-gap: 16px; }
+    header > div:first-child { justify-self: start; }
+    header .header-planes { justify-self: end; }
+  }
+  /* Narrower screens: observer/version on the left of the first row, the
+     legend on one line, the instructions full width underneath. */
+  @media (max-width: 1000px) {
+    header { flex-wrap: wrap; row-gap: 6px; column-gap: 14px; }
+    .header-info { order: 3; width: 100%; max-width: none; font-size: 1.12rem; }
+    .header-info-sub { font-size: 1.05rem; margin-top: 0.15em; }
+    .header-planes { order: 2; flex-direction: row; gap: 20px; width: 100%; }
+    .header-planes .leg-item { margin-bottom: 0; }
+  }
+
   .tl-btn { font: inherit; font-size: 0.78rem; color: var(--bright); background: #11162a; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; min-height: 36px; padding: 4px 12px; cursor: pointer; }
 </style>
 </head>
 <body>
 
+<div class="masthead"><span class="mh-line l"></span><h1>The Milky Way Through the Seasons</h1><span class="mh-line r"></span></div>
 <header>
   <div>
-    <h1>Galactic Geometry — <em>Interactive</em></h1>
     <p>Observer at 42°N · Drag to rotate · Scroll to zoom</p>
     <div class="version-display" id="versionDisplay"></div>
   </div>
   <div class="header-info">
-    Rotate to find where each seasonal arrow is clearest. The arrows are fixed in space — only the viewpoint changes.
-    <div class="header-info-sub">S/SW = compass direction to face — ↑ = look overhead</div>
+    Drag the Earth — or use the slider — to move through the year. Drag anywhere else to rotate the view.
+    <div class="header-info-sub">Arrow = what's straight overhead at 10 pm, seen from 42°N</div>
   </div>
   <div class="header-planes">
     <div class="leg-item">
