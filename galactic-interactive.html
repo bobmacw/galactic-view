@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Galactic Geometry — Interactive 3D</title>
+<title>The Milky Way Through the Seasons — Galactic Geometry</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Space+Mono:wght@400;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300&family=Space+Mono:wght@400;700&display=swap');
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -61,20 +61,23 @@
 
   .header-info {
     font-family: 'Cormorant Garamond', serif;
-    font-size: 1.1rem;
-    line-height: 0.975;
-    color: rgba(200, 212, 232, 0.85);
+    font-size: 1.2rem;            /* 2.0: brighter, larger header text */
+    font-weight: 500;
+    line-height: 1.12;
+    color: #e4eaf4;
     text-align: center;
-    width: 34em;
+    width: 31em;
+    max-width: 46vw;
     text-wrap: balance;
   }
   .header-info-sub {
     font-family: 'Cormorant Garamond', serif;
-    font-size: 1.0rem;
-    line-height: 1.5;
-    color: rgba(200, 212, 232, 0.85);
+    font-size: 1.12rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: #f0d9a0;               /* 2.0: the arrow's meaning, in gold */
     text-align: center;
-    margin-top: 0.25em;
+    margin-top: 0.3em;
   }
 
   .header-planes {
@@ -84,21 +87,13 @@
     flex-shrink: 0;
   }
 
-  header h1 {
-    font-family: 'Cormorant Garamond', serif;
-    font-weight: 300;
-    font-size: 1.35rem;
-    letter-spacing: 0.04em;
-    color: #fff;
-    white-space: nowrap;
-  }
-
-  header h1 em { font-style: italic; color: #e8c87a; }
+  /* (2.0) The old "Galactic Geometry — Interactive" h1 and its yellow
+     italic are gone; the title now lives in the masthead (below). */
 
   header p {
-    font-size: 0.6rem;
-    letter-spacing: 0.14em;
-    color: var(--label);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    color: #b8c4d8;
     text-transform: uppercase;
   }
 
@@ -135,9 +130,9 @@
     display: flex;
     align-items: center;
     gap: 9px;
-    margin-bottom: 8px;
-    font-size: 0.80rem;
-    color: var(--label);
+    margin-bottom: 2px;
+    font-size: 0.86rem;
+    color: #c8d2e4;
     line-height: 1.4;
     white-space: nowrap;
   }
@@ -153,38 +148,151 @@
     height: 2px;
   }
 
+  /* Galactic disc swatch: a small, softly glowing disc (warm core fading
+     to a faint starry edge) to match the "Milky Way portrait" disc, which
+     replaced the old orange galactic-plane outline. */
+  .leg-swatch.disc {
+    width: 22px; height: 9px; border-radius: 50%;
+    background: radial-gradient(ellipse at center,
+      rgba(255,241,214,0.95) 0%, rgba(255,214,170,0.55) 30%,
+      rgba(222,230,255,0.22) 65%, rgba(222,230,255,0) 100%);
+    box-shadow: 0 0 6px 1px rgba(255,220,180,0.35);
+  }
+
   .leg-dot {
     width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
   }
 
+
+  /* ── Moving Earth (2.0): the canvas sits in a flex:1 wrapper and fills it
+     absolutely, with the timeline strip (date, day-of-year slider, Today,
+     month labels) underneath. ── */
+  .main { flex-direction: row; }
+  .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+  .cwrap { flex: 1; min-height: 0; position: relative; }
+  .cwrap #canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .timeline { flex-shrink: 0; padding: 8px 24px 12px; border-top: 1px solid var(--border); background: var(--panel); }
+  .tl-row { display: flex; align-items: center; gap: 14px; }
+  .tl-date { font-size: 0.85rem; color: var(--bright); min-width: 4.2em; }
+  #doy { flex: 1; accent-color: #e8c87a; height: 32px; }
+  .tl-months { display: flex; justify-content: space-between; margin: 2px calc(5.6em + 14px) 0 calc(4.2em + 14px); font-size: 0.62rem; color: var(--label); }
+  /* "Galaxy view from Earth" card (2.0): an HTML overlay, top-left of the
+     scene, describing the overhead view for the current date. Fixed width
+     so it doesn't jump as the wording changes; border in the active
+     season's colour (set from JS); no animation. */
+  .skycard { position: absolute; z-index: 3; left: clamp(12px, 2.6vw, 40px); top: 22px; width: 352px; max-width: 92%; background: rgba(8,11,24,.88); border: 1.5px solid rgba(255,255,255,.22); border-radius: 12px; padding: 12px 14px 12px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 1.22rem; line-height: 1.3; color: #f2f5fb; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  .skycard[hidden] { display: none; }
+  .sc-title { font-family: 'Space Mono', monospace; font-weight: 400; font-size: .82rem; letter-spacing: .08em; color: #eef2f8; margin-bottom: 3px; text-align: center; }
+  .sc-season { font-size: 1.55rem; }
+  .sc-date { font-family: 'Space Mono', monospace; font-weight: 400; font-size: .74rem; color: rgba(220,228,240,.8); margin-left: 8px; }
+  .sc-row { display: grid; grid-template-columns: 6.9em auto; gap: 8px; margin-top: 6px; }
+  .sc-over, .sc-band { white-space: pre; }
+  .sc-k { font-family: 'Space Mono', monospace; font-weight: 400; font-size: 1.02rem; color: #e8c87a; padding-top: 2px; }
+  /* ── Header layout (2.0) ──
+     Masthead: the title centred on a thin gold line that fades toward both
+     edges. Below it, three columns: observer/version, instructions, legend. */
+  .masthead { position: relative; z-index: 2; display: flex; align-items: center; gap: 18px; padding: 6px 24px 0; background: var(--panel); flex-shrink: 0; }
+  .masthead .mh-line { flex: 1; height: 1px; }
+  .masthead .mh-line.l { background: linear-gradient(90deg, rgba(232,200,122,0) 0%, rgba(232,200,122,.35) 40%, rgba(240,212,140,.9) 100%); box-shadow: 0 0 8px rgba(232,200,122,.3); }
+  .masthead .mh-line.r { background: linear-gradient(270deg, rgba(232,200,122,0) 0%, rgba(232,200,122,.35) 40%, rgba(240,212,140,.9) 100%); box-shadow: 0 0 8px rgba(232,200,122,.3); }
+  .masthead h1 { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 1.12rem; line-height: 1.1; letter-spacing: 0.08em; color: #fff; white-space: nowrap; margin: 0; }
+  header { padding-top: 8px; }
+  /* Wide screens: CSS grid with the middle column centred on the page, so
+     the instructions line up under the masthead title. */
+  @media (min-width: 1001px) {
+    header { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); column-gap: 16px; }
+    header > div:first-child { justify-self: start; }
+    header .header-planes { justify-self: end; }
+  }
+  /* Narrower screens: observer/version on the left of the first row, the
+     legend on one line, the instructions full width underneath. */
+  @media (max-width: 1000px) {
+    header { flex-wrap: wrap; row-gap: 6px; column-gap: 14px; }
+    .header-info { order: 3; width: 100%; max-width: none; font-size: 1.12rem; }
+    .header-info-sub { font-size: 1.05rem; margin-top: 0.15em; }
+    .howto-btn { margin: 0 0 0 auto; }
+    .header-planes { order: 2; flex-direction: row; gap: 20px; width: 100%; }
+    .header-planes .leg-item { margin-bottom: 0; }
+  }
+
+  .tl-btn, .howto-btn { font: inherit; font-size: 0.78rem; color: var(--bright); background: #11162a; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; min-height: 36px; padding: 4px 12px; cursor: pointer; }
+  /* "Details" button under the legend (gold, to stand out). */
+  .howto-btn { margin: 7px 0 0; min-height: 32px !important; padding: 3px 18px !important; font-size: 0.9rem !important; white-space: nowrap; color: #f6e2a8; background: #1a1d2e !important; border-color: rgba(240,212,140,.85) !important; align-self: flex-start; }
+  /* Details panel (2.0, was "How To…"): modeless — the scene stays usable.
+     A 330 px column on the right in landscape; a 38vh bottom sheet in
+     portrait (see the portrait media query). */
+  .help { width: 330px; flex-shrink: 0; background: var(--panel); border-left: 1px solid var(--border); overflow-y: auto; position: relative; z-index: 2; }
+  .help[hidden] { display: none; }
+  .help-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 6px; position: sticky; top: 0; background: rgb(5,8,18); }
+  .help h2 { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 1.4rem; }
+  .help-x { font-size: 1.1rem; color: var(--bright); background: none; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; width: 40px; height: 40px; cursor: pointer; }
+  .help-body { padding: 4px 16px 24px; font-family: 'Cormorant Garamond', serif; font-size: 1.05rem; line-height: 1.4; color: rgba(220,228,240,.92); }
+  .help h3 { font-family: 'Space Mono', monospace; font-size: 0.72rem; letter-spacing: .06em; color: #e8c87a; margin: 16px 0 4px; font-weight: 400; }
+  @media (orientation: portrait) {
+    .main { flex-direction: column; }
+    .help { width: auto; height: 38vh; border-left: 0; border-top: 1px solid var(--border); }
+  }
 </style>
 </head>
 <body>
 
+<div class="masthead"><span class="mh-line l"></span><h1>The Milky Way Through the Seasons</h1><span class="mh-line r"></span></div>
 <header>
   <div>
-    <h1>Galactic Geometry — <em>Interactive</em></h1>
     <p>Observer at 42°N · Drag to rotate · Scroll to zoom</p>
     <div class="version-display" id="versionDisplay"></div>
   </div>
   <div class="header-info">
-    Rotate to find where each seasonal arrow is clearest. The arrows are fixed in space — only the viewpoint changes.
-    <div class="header-info-sub">S/SW = compass direction to face — ↑ = look overhead</div>
+    Drag the Earth — or use the slider — to move through the year. Drag anywhere else to rotate the view.
+    <div class="header-info-sub">Arrow = what's straight overhead at 10 pm, seen from 42°N</div>
   </div>
   <div class="header-planes">
     <div class="leg-item">
-      <div class="leg-swatch" style="background: rgba(245,166,35,0.9);"></div>
-      Galactic plane
+      <div class="leg-swatch disc"></div>
+      Galactic disc
     </div>
     <div class="leg-item">
       <div class="leg-swatch dashed" style="color: rgba(165,214,167,0.8);"></div>
       Ecliptic plane (Earth's orbit)
     </div>
+    <button id="howto" class="howto-btn" aria-expanded="false">Details</button>
   </div>
 </header>
 
 <div class="main">
-  <canvas id="canvas"></canvas>
+  <div class="stage">
+    <div class="cwrap"><canvas id="canvas"></canvas></div>
+    <div class="timeline">
+      <div class="tl-row"><span class="tl-date" id="tlDate"></span>
+        <input type="range" id="doy" min="1" max="365" step="1" aria-label="Day of year">
+        <button id="today" class="tl-btn">Today</button></div>
+      <div class="tl-months"><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span></div>
+    </div>
+    <div id="skycard" class="skycard" hidden>
+      <div class="sc-title">GALAXY VIEW FROM EARTH</div>
+      <div><span class="sc-season"></span> <span class="sc-date"></span></div>
+      <div class="sc-row"><span class="sc-k">Overhead:</span><span class="sc-over"></span></div>
+      <div class="sc-row"><span class="sc-k">Bright band:</span><span class="sc-band"></span></div>
+    </div>
+  </div>
+  <aside id="help" class="help" hidden>
+    <div class="help-head"><h2>Details</h2><button id="helpX" class="help-x" aria-label="Close">✕</button></div>
+    <div class="help-body">
+      <h3>What you're looking at</h3>
+      <p>A model of the Milky Way's disc, with our Sun about halfway out from the core. The small dashed ring is Earth's orbit, tilted about 60° to the galactic disc. Nothing is to scale — the solar system is enlarged enormously so you can see it.</p>
+      <h3>Move through the year</h3>
+      <p>Drag the Earth around its orbit, or use the slider below. The date shows beside the Earth. Tap <b>Today</b> to jump back to tonight.</p>
+      <h3>What the arrow means</h3>
+      <p>The arrow points straight overhead — what you see when you look up at 10 pm from about 42°N on that date. Every star you see is part of the Milky Way; the arrow shows which way you're looking <i>through</i> it.</p>
+      <h3>Reading the label</h3>
+      <p><b>Overhead</b> describes that direction relative to the disc: <i>above</i> or <i>below</i> the disc (out through its thin side, fewer stars), <i>along</i> the disc (through its thickness, the bright band), and <i>toward</i> or <i>away from</i> the core.</p>
+      <p><b>Bright band</b> tells you where in your sky to find the brightest part of the Milky Way at that time — a compass direction and how high to look.</p>
+      <h3>The four seasons</h3>
+      <p>The highlighted season switches halfway between seasons — early February, May, August and November. The words update continuously as you move the Earth.</p>
+      <h3>Rotate and zoom</h3>
+      <p>Drag anywhere except the Earth to turn the view. Pinch or scroll to zoom. Things on the far side of the disc are drawn dimmer, under it.</p>
+    </div>
+  </aside>
 </div>
 
 <script>
@@ -196,7 +304,10 @@
 //    Patch — minor bug fixes, smallest increment
 // ═══════════════════════════════════════════════════════════════
 // Simplify earth rendering - remove axix and poles, show shade instead.
-const VERSION = "1.7.4"; // Add GoatCounter visit counter (see bottom of file)
+// 2.0.0 — Milky Way portrait disc; one movable Earth with a timeline;
+//   overhead arrow (10 pm, 42°N) and "Galaxy view from Earth" card;
+//   new masthead header; Details panel; Earth-axis sign fix.
+const VERSION = "2.0.0";
 document.getElementById('versionDisplay').textContent = `v${VERSION}`;
 // ═══════════════════════════════════════════════════════════════
 //  3D MATH
@@ -216,10 +327,19 @@ function rotateX(v, a) {
     v[1]*Math.sin(a) + v[2]*Math.cos(a)
   ];
 }
+// Perspective constant used by project(). Lifted out of project() (value
+// unchanged) so the galactic-disc particle renderer, which inlines the same
+// rotate + project maths for speed, uses exactly the same projection.
+const PROJ_FOV = 900;
 function project(v, scale, ox, oy) {
-  // Simple perspective projection — depth adds slight foreshortening
-  const fov = 900;
-  const z = v[2] + fov;
+  // Simple perspective projection — depth adds slight foreshortening.
+  // The camera sits at rotated z = +fov looking toward -z: larger rotated z
+  // is NEARER (the painter's sort draws it last), so it must appear LARGER.
+  // This was previously `v[2] + fov`, which reversed the perspective (far
+  // things grew, near things shrank) and made the bigger galactic disc
+  // visibly lopsided. Fixed to `fov - v[2]`; PROJ_FOV itself is unchanged.
+  const fov = PROJ_FOV;
+  const z = fov - v[2];
   const s = fov / z * scale;
   return [ ox + v[0]*s, oy - v[1]*s, v[2] ]; // -y so +Y is up
 }
@@ -252,30 +372,38 @@ function applyRot(v, rx, ry) {
 
 const DEG = Math.PI/180;
 
-// Ecliptic tilted 60° to galactic plane
-// We tilt around the X axis — ecliptic normal = (0, cos60, -sin60)
+// Ecliptic tilted 60° to galactic plane.
+// The orbit ring is drawn by tilting the XZ circle around the X axis
+// (makeEclipticDisc: y = -z·sin(ECL_TILT), z = z·cos(ECL_TILT)), so the
+// drawn ring is spanned by +X and (0, -sin60, cos60). Its north-side
+// normal is therefore (0, cos60, +sin60).
+// AXIS SIGN FIX (2.0): this used to read (0, cos60, -sin60) — the normal of
+// a ring tilted the other way, not the one actually drawn.
 const ECL_TILT = 60*DEG;
-const eclNormal = normalize([0, Math.cos(ECL_TILT), -Math.sin(ECL_TILT)]);
-// = [0, 0.5, -0.866]
+const eclNormal = normalize([0, Math.cos(ECL_TILT), Math.sin(ECL_TILT)]);
+// = [0, 0.5, 0.866]
 
-// Earth's rotation axis: ecliptic normal rotated exactly 23.5° toward +X.
+// Earth's rotation axis: the drawn orbit's normal rotated exactly 23.5°
+// toward +X.
 //
-// Since eclNormal = [0, cos(ECL_TILT), -sin(ECL_TILT)] has no X component,
+// Since eclNormal = [0, cos(ECL_TILT), sin(ECL_TILT)] has no X component,
 // +X is already perpendicular to eclNormal. A rotation by AXIS_TILT in the
 // plane spanned by {eclNormal, +X} is therefore:
 //
 //   rotAxisN = cos(AXIS_TILT)·eclNormal + sin(AXIS_TILT)·[1,0,0]
 //            = [sin(AXIS_TILT),
 //               cos(AXIS_TILT)·cos(ECL_TILT),
-//              -cos(AXIS_TILT)·sin(ECL_TILT)]
+//              +cos(AXIS_TILT)·sin(ECL_TILT)]
 //
 // This is already unit-length (no normalize needed), and by construction:
 //   dot(rotAxisN, eclNormal) = cos(AXIS_TILT) = cos(23.5°) ≈ 0.9178  ✓
+// AXIS SIGN FIX (2.0): the z term used to be negative, which left the axis
+// about 63° from the drawn orbit's normal instead of 23.5°.
 const AXIS_TILT = 23.5*DEG;
 const rotAxisN = [
   Math.sin(AXIS_TILT),                          // x: sin(23.5°) ≈ 0.3987
   Math.cos(AXIS_TILT) * Math.cos(ECL_TILT),     // y: cos(23.5°)·cos(60°) ≈ 0.4589
- -Math.cos(AXIS_TILT) * Math.sin(ECL_TILT),     // z: -cos(23.5°)·sin(60°) ≈ -0.7950
+  Math.cos(AXIS_TILT) * Math.sin(ECL_TILT),     // z: +cos(23.5°)·sin(60°) ≈ +0.7950
 ];
 const rotAxisS = scale3(rotAxisN, -1);
 
@@ -342,61 +470,35 @@ function makeOrbit(r, n) {
   return makeEclipticDisc(SUN_POS, r, n);
 }
 
-// ── Seasonal Earth positions & night-view arrows ───────────────
-// Seasons: Earth orbits sun. The orbit is in the ecliptic plane.
-// Season angle = position on ecliptic orbit.
-// Night-view = anti-sun direction + galactic-latitude bias.
-
+// ── Seasons ────────────────────────────────────────────────────
+// The four solstice/equinox positions of Earth on its orbit (the orbit is
+// in the ecliptic plane; angle = position on it, decreasing with time).
+// (2.0) Each season keeps only its name, colour and orbit angle. The old
+// per-season night-view tuning (galBias), compass suffixes ("Summer - S"),
+// quadrant text ("Down / In") and label offsets are gone: the arrow now
+// comes from the observer's actual sky (see OVERHEAD SKY).
 const SEASONS = [
-  {
-    name: 'Summer - S', color: '#f5a623',
-    // Summer: sun in Gemini/anti-core direction. Earth on core side (-X of sun).
-    // Night side faces away from sun = toward core (-X direction).
-    // Core sits low in galactic south at 42°N → strong -Y bias.
-    orbitAngle: Math.PI,       // Earth at -X side of sun
-    galBias: [0, -1.2, 0],     // strongly toward galactic south (-Y)
-    quadrant: 'Down / In',
-    // Arrow points down → both labels below tip. Name on top (smaller +offset),
-    // quadrant directly beneath it. Consistent two-line block for all down arrows.
-    labelOffY: 0.07,           // name just below tip (top of two-line block)
-    quadrantOffY: 0.14,        // quadrant below name (bottom of two-line block)
-  },
-  {
-    name: 'Autumn - SW', color: '#bf5230',
-    // Autumn: Earth at +Z side of ecliptic after tilt → raw anti-sun has -Y component.
-    // Core still accessible but setting. Still Down/In — reinforce with strong -Y.
-    orbitAngle: Math.PI*0.5,   // Earth at +Z ecliptic → tilts to -Y after ECL_TILT
-    galBias: [0, -1.5, 0],     // strongly toward galactic south to overcome tilt
-    quadrant: 'Down / In',
-    // Arrow points down → same two-line block layout as Summer.
-    labelOffY: 0.07,           // name just below tip (top of two-line block)
-    quadrantOffY: 0.14,        // quadrant below name (bottom of two-line block)
-  },
-  {
-    name: 'Winter - ↑', color: '#64b5f6',
-    // Winter: sun in Sagittarius/core direction. Earth on anti-core side (+X of sun).
-    // Night side faces away from sun = toward anti-core (+X).
-    // Anti-core rides high toward galactic north at 42°N → strong +Y bias.
-    orbitAngle: 0,             // Earth at +X side of sun
-    galBias: [0, 1.2, 0],      // strongly toward galactic north (+Y)
-    quadrant: 'Up / Out',
-    // Arrow points up → both labels above tip. Name on top (more negative offset),
-    // quadrant directly beneath it. Consistent two-line block for all up arrows.
-    labelOffY: -0.14,          // name further above tip (top of two-line block)
-    quadrantOffY: -0.07,       // quadrant just above tip (bottom of two-line block)
-  },
-  {
-    name: 'Spring - ↑', color: '#a5d6a7',
-    // Spring: Earth at -Z ecliptic → raw anti-sun has +Y component after tilt.
-    // Galactic north pole nearly overhead. Up/Out polar view → strong +Y.
-    orbitAngle: Math.PI*1.5,   // Earth at -Z ecliptic → tilts to +Y after ECL_TILT
-    galBias: [0, 1.8, 0],      // very strongly toward galactic north pole
-    quadrant: 'Up / Out (polar)',
-    // Arrow points up → same two-line block layout as Winter.
-    labelOffY: -0.14,          // name further above tip (top of two-line block)
-    quadrantOffY: -0.07,       // quadrant just above tip (bottom of two-line block)
-  },
+  { name: 'Summer', color: '#f5a623', orbitAngle: Math.PI     },  // Earth on the core side of the Sun (-X)
+  { name: 'Autumn', color: '#bf5230', orbitAngle: Math.PI*0.5 },  // Earth on the +Z side of the orbit (below the plane)
+  { name: 'Winter', color: '#64b5f6', orbitAngle: 0           },  // Earth on the anti-core side (+X)
+  { name: 'Spring', color: '#a5d6a7', orbitAngle: Math.PI*1.5 },  // Earth on the -Z side (above the plane)
 ];
+
+// Season names sit this many px beyond their season-position arrow tips
+// (above the tip if that arrow points up the screen, below if down).
+const SEASON_NAME_DY = 18;
+// Unit-space tip of the overhead arrow at a season's own orbit position
+// (anchor for its name). skyAt() is defined in OVERHEAD SKY; this is only
+// called at render/fit time, after everything is defined.
+function seasonArrowTip(season, orbitR, arrowL) {
+  const p3 = earthOnOrbit(season.orbitAngle, orbitR);
+  return add3(p3, scale3(skyAt(p3).Z, arrowL));
+}
+
+// Earth orbit / ecliptic radius in unit space. Module-level (it used to be a
+// render() local) because the moving Earth's hit-testing and the sky card
+// need the same value outside render().
+const ORBIT_R = 0.15;
 
 // Compute Earth position on orbit for a given angle
 function earthOnOrbit(angle, orbitR) {
@@ -409,17 +511,228 @@ function earthOnOrbit(angle, orbitR) {
   return [SUN_POS[0]+x, SUN_POS[1]+y, SUN_POS[2]+z];
 }
 
-// Compute night-view arrow for a season
-function nightViewArrow(earthPos, galBias, arrowLen) {
-  // Raw anti-sun direction
-  const raw = normalize([
-    earthPos[0]-SUN_POS[0],
-    earthPos[1]-SUN_POS[1],
-    earthPos[2]-SUN_POS[2]
-  ]);
-  // Blend with galactic bias
-  const blended = normalize(add3(raw, galBias));
-  return add3(earthPos, scale3(blended, arrowLen));
+
+// ═══════════════════════════════════════════════════════════════
+//  GALACTIC DISC — "MILKY WAY PORTRAIT"
+//  Why: the flat gold ellipse that used to stand for the galactic plane
+//  said nothing about what the plane *is*. It is replaced by a translucent,
+//  star-filled disc with a bar, spiral arms, rose star-forming patches and
+//  dark dust lanes, so it reads as the Milky Way while staying clearly a
+//  model (not to scale). Ported from lab/disc-lab.html, approach D
+//  ("Milky Way portrait"): gen('portrait') → makePortraitDisc(),
+//  renderDisc() → renderDiscLayer(). The mockup's own orthographic
+//  projection is NOT used: particles go through the app's rotation and
+//  project() maths so the disc lines up exactly with every other element.
+//
+//  How it works:
+//   • Particles are generated ONCE (seeded RNG → identical on every load)
+//     in unit-space galactic coordinates and cached; each frame they are
+//     only rotated and projected.
+//   • They are painted into an offscreen canvas with additive ("lighter")
+//     blending so dense regions (bar, arms) glow, then dust lanes are cut
+//     out of that layer with "destination-out", and the finished layer is
+//     composited onto the main canvas in one drawImage.
+// ═══════════════════════════════════════════════════════════════
+
+// Seeded PRNG (mulberry32) — deterministic so the disc looks the same on
+// every load instead of reshuffling its stars each time.
+function seededRng(seed) {
+  return function() {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+// Standard normal sample (Box–Muller) drawn from the given RNG.
+function gaussRng(rng) {
+  let u = 0; while (!u) u = rng();
+  return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*rng());
+}
+
+// Warm-white core colour, shared by the disc's bulge stars, its core glow
+// and the GALACTIC CORE glow/dot drawn on top (was blue before).
+const CORE_RGB = [255, 241, 214];
+
+// Spiral winding sense. -1 makes the arms TRAIL the galaxy's rotation in
+// this app's frame (+X anti-core, +Y north, +Z toward l = 90°, so the Sun
+// moves toward +Z and the disc turns clockwise seen from galactic north).
+// The mockup wound them the other way, but its own projection showed a
+// mirror image, so on screen it looked like this. Flip to +1 to match the
+// mockup's raw coordinates instead. Dust lanes and star-forming patches
+// follow the arms. The bar is NOT mirrored: its near end stays on the
+// positive-longitude side (+X, +Z), as in the real Milky Way.
+const ARM_WIND = -1;
+
+let _portraitDisc = null;     // cache: generated once, reused every frame
+function makePortraitDisc(R) {
+  if (_portraitDisc && _portraitDisc.R === R) return _portraitDisc;
+  // Same seed the mockup used for 'portrait' ('portrait'.length*7919+11),
+  // so the RNG sequence matches the agreed design.
+  const rng = seededRng(8*7919 + 11);
+  const groups = [];
+  const add = (name, color, size) => { const g = {name, color, size, p: []}; groups.push(g); return g; };
+  // Radius drawn from an exponential profile truncated at the rim R —
+  // a thin exponential star disc, densest toward the centre.
+  const expR = h => -h*Math.log(1 - rng()*(1 - Math.exp(-R/h)));
+  const disc = (g, n, h, thick) => {
+    for (let i = 0; i < n; i++) {
+      const r = expR(h), a = rng()*2*Math.PI;
+      g.p.push(r*Math.cos(a), gaussRng(rng)*thick*(1 - 0.5*r/R), r*Math.sin(a));
+    }
+  };
+  // Gaussian bulge stretched along one axis and turned by `ang` → the bar.
+  const bulge = (g, n, sx, sy, sz, ang) => {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    for (let i = 0; i < n; i++) {
+      const x = gaussRng(rng)*sx, z = gaussRng(rng)*sz;
+      g.p.push(x*c - z*s, gaussRng(rng)*sy, x*s + z*c);
+    }
+  };
+  // Logarithmic spiral: θ = φ + ln(r/r0)/tan(pitch), pitch = 13°.
+  const pa = 1/Math.tan(13*DEG), r0 = 0.17;
+  const arm = (g, n, phi, wid, thick, dTheta, flat) => {
+    for (let i = 0; i < n; i++) {
+      const r  = r0 + (R - r0)*Math.pow(rng(), 0.85);
+      const th = phi + ARM_WIND*(Math.log(r/r0)*pa + (dTheta||0));
+      const w  = wid*(0.6 + r);                 // arms widen outward
+      g.p.push(r*Math.cos(th) + gaussRng(rng)*w,
+               flat ? 0 : gaussRng(rng)*thick,
+               r*Math.sin(th) + gaussRng(rng)*w);
+    }
+  };
+
+  // Thin exponential base disc (warm, faint). Scale length 0.36 → 0.46
+  // spreads the base stars further out so the outer disc isn't so sparse.
+  disc(add('warm', 'rgba(255,226,190,0.30)', 1), 2200, 0.46, 0.03);
+  // Two major arms (brighter) …
+  const g = add('arm', 'rgba(222,230,255,0.6)', 1);
+  arm(g, 1900, 0, 0.026, 0.024); arm(g, 1900, Math.PI, 0.026, 0.024);
+  // … and two minor arms (fainter, a little wider)
+  const m = add('armMinor', 'rgba(222,230,255,0.36)', 1);
+  arm(m, 900, Math.PI/2, 0.032, 0.024); arm(m, 900, 3*Math.PI/2, 0.032, 0.024);
+  // Bulge stretched into a bar at 27° (colour null → derived from CORE_RGB).
+  // Smaller and sparser than the mockup (was 1400 particles, sizes
+  // 0.2 / 0.065 / 0.07) so the core glow doesn't swamp the centre.
+  bulge(add('bulge', null, 1.2), 1100, 0.17, 0.0585, 0.063, 27*DEG);
+  // Soft rose star-forming (H II) patches strung along the arms
+  const k = add('hii', 'rgba(238,150,190,0.36)', 1.8);
+  for (let c = 0; c < 20; c++) {
+    const phi = (c%4)*Math.PI/2, r = 0.3 + rng()*0.8;
+    const th = phi + ARM_WIND*Math.log(r/r0)*pa;
+    const cx = r*Math.cos(th), cz = r*Math.sin(th);
+    for (let i = 0; i < 14; i++) k.p.push(cx + gaussRng(rng)*0.015, gaussRng(rng)*0.01, cz + gaussRng(rng)*0.015);
+  }
+  // Dark dust lanes: flat (y = 0) points just inside each arm, later used
+  // to cut holes in the star layer. Skip the bar region and the rim.
+  const dust = {size: 3, color: 'rgba(0,0,0,0.20)', p: []};
+  const tmp = {p: []};
+  arm(tmp, 1500, 0, 0.012, 0, -0.22, true); arm(tmp, 1500, Math.PI, 0.012, 0, -0.22, true);
+  arm(tmp, 600, Math.PI/2, 0.014, 0, -0.2, true); arm(tmp, 600, 3*Math.PI/2, 0.014, 0, -0.2, true);
+  for (let i = 0; i < tmp.p.length; i += 3) {
+    const r = Math.hypot(tmp.p[i], tmp.p[i+2]);
+    if (r > 0.25 && r < R) dust.p.push(tmp.p[i], 0, tmp.p[i+2]);
+  }
+
+  for (const gr of groups) gr.p = new Float32Array(gr.p);
+  dust.p = new Float32Array(dust.p);
+  return _portraitDisc = {R, groups, dust};
+}
+
+// Offscreen layer the disc is painted into (additive blending + dust
+// cut-outs must not touch anything already on the main canvas).
+const discCanvas = document.createElement('canvas');
+const dctx = discCanvas.getContext('2d');
+
+// Paint the whole disc into discCanvas for the current view.
+//   R     — disc radius in unit space (GAL_R)
+//   s     — render()'s SCALE (unit → pixel scale, already includes zoom)
+// Uses the same maths as proj(sv(p)) = project(applyRot(p·s)), inlined
+// because ~13 000 particles are projected every frame.
+function renderDiscLayer(R, s) {
+  const w = canvas.width, h = canvas.height;
+  if (discCanvas.width !== w || discCanvas.height !== h) { discCanvas.width = w; discCanvas.height = h; }
+  dctx.setTransform(1,0,0,1,0,0);
+  dctx.globalCompositeOperation = 'source-over';
+  dctx.globalAlpha = 1;
+  dctx.clearRect(0, 0, w, h);
+
+  const set = makePortraitDisc(R);
+  const cy = Math.cos(rotY), sy = Math.sin(rotY), cx = Math.cos(rotX), sx = Math.sin(rotX);
+  const X0 = ox(), Y0 = oy();
+  // Unit-space point → screen [x, y], or null if it falls at/behind the
+  // projection's singularity (a point near or past the camera, possible
+  // only at high zoom). Must match project(): distance = PROJ_FOV − z.
+  const P = (x, y, z) => {
+    const x1 = x*cy + z*sy, z1 = -x*sy + z*cy;     // rotateY
+    const y2 = y*cx - z1*sx, z2 = y*sx + z1*cx;    // rotateX
+    const d = PROJ_FOV - z2*s;
+    if (d < 40) return null;
+    const k = PROJ_FOV/d*zoom*s;
+    return [X0 + x1*k, Y0 - y2*k];
+  };
+  const fillRing = (r) => {
+    dctx.beginPath();
+    let started = false;
+    for (let i = 0; i <= 96; i++) {
+      const a = i/96*2*Math.PI, q = P(r*Math.cos(a), 0, r*Math.sin(a));
+      if (!q) continue;
+      if (started) dctx.lineTo(q[0], q[1]); else { dctx.moveTo(q[0], q[1]); started = true; }
+    }
+    dctx.closePath(); dctx.fill();
+  };
+
+  dctx.globalCompositeOperation = 'lighter';
+
+  // 1. Faint underglow: 18 stacked concentric discs, so the glow is
+  //    brightest at the centre and fades toward the rim.
+  for (let lv = 18; lv >= 1; lv--) {
+    const t = lv/18;
+    dctx.fillStyle = `rgba(255,205,150,${0.010*(0.5 + 0.5*(1 - t))})`;
+    fillRing(R*Math.pow(t, 0.9));
+  }
+
+  // 2. Star particles, one small square each, group by group.
+  // Particle size tracks the on-screen scale (s·zoom, as in the mockup),
+  // capped at 2.2 px: the app's zoom is applied twice (in SCALE and again
+  // in project()), so uncapped stars turned into large squares when zoomed.
+  const px = Math.min(2.2, Math.max(1, s*zoom*0.0042));
+  for (const g of set.groups) {
+    dctx.fillStyle = g.color ||
+      `rgba(${CORE_RGB[0]},${Math.round(CORE_RGB[1]*0.96)},${Math.round(CORE_RGB[2]*0.85)},0.26)`;
+    const sz = g.size*px, hs = sz/2, a = g.p;
+    for (let i = 0; i < a.length; i += 3) {
+      const q = P(a[i], a[i+1], a[i+2]);
+      if (q) dctx.fillRect(q[0] - hs, q[1] - hs, sz, sz);
+    }
+  }
+
+  // 3. Soft warm-white glow over the bulge / bar.
+  const o = P(0, 0, 0);
+  if (o) {
+    const rad = 0.2*s*zoom, rgb = CORE_RGB.join(',');
+    const gr = dctx.createRadialGradient(o[0], o[1], 0, o[0], o[1], rad);
+    gr.addColorStop(0,    `rgba(${rgb},0.4)`);
+    gr.addColorStop(0.35, `rgba(${rgb},0.18)`);
+    gr.addColorStop(1,    `rgba(${rgb},0)`);
+    dctx.fillStyle = gr;
+    dctx.beginPath(); dctx.arc(o[0], o[1], rad, 0, 2*Math.PI); dctx.fill();
+  }
+
+  // 4. Dust lanes: erase (destination-out) small squares at y = 0 along
+  //    the inner edge of each arm. Edge-on these overlap into a dark band
+  //    through the middle of the bright disc.
+  dctx.globalCompositeOperation = 'destination-out';
+  dctx.fillStyle = set.dust.color;
+  {
+    const sz = set.dust.size*px, hs = sz/2, a = set.dust.p;
+    for (let i = 0; i < a.length; i += 3) {
+      const q = P(a[i], 0, a[i+2]);
+      if (q) dctx.fillRect(q[0] - hs, q[1] - hs, sz, sz);
+    }
+  }
+  dctx.globalCompositeOperation = 'source-over';
+  // No rim outline: the disc's own falloff defines its edge.
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -445,12 +758,283 @@ const stars = Array.from({length: STAR_COUNT}, () => ({
 
 // Shallower tilt (rotX) spreads the disc across the full-width canvas;
 // rotY gives a gentle perspective angle on the galactic plane.
-let rotX = 0.32, rotY = -0.50;
-let zoom = 1.0;
+// rotX lowered 0.32 → 0.21 with the Milky Way portrait disc: a lower,
+// more grazing default view shows the disc's thickness and dust lanes
+// while still looking slightly down on it.
+let rotX = 0.21, rotY = -0.50;
+// (2.0) Opening zoom: up to DEFAULT_ZOOM, a little closer than the fitted
+// size; fitDefaultZoom() steps it back until every season name fits.
+const DEFAULT_ZOOM = 1.11;
+let zoom = DEFAULT_ZOOM;
 let dragging = false, lastX = 0, lastY = 0;
-let seasonVisible = [true, true, true, true];
 
-const DEFAULT_RX = 0.32, DEFAULT_RY = -0.50;
+const DEFAULT_RX = 0.21, DEFAULT_RY = -0.50;
+
+// ═══════════════════════════════════════════════════════════════
+//  MOVING EARTH  (2.0)
+//  Why: the four fixed seasonal Earths are replaced by ONE Earth that the
+//  user moves through the year — by dragging it round its orbit or with
+//  the timeline slider — so the overhead view can be explored day by day.
+//
+//  Orbit-angle convention (as in SEASONS): winter solstice 0, autumn
+//  equinox π/2, summer solstice π, spring equinox 3π/2; the angle
+//  DECREASES with time. Day 172 (≈ June 21) maps to π.
+// ═══════════════════════════════════════════════════════════════
+const TWO_PI = 2*Math.PI;
+const wrapA = a => ((a % TWO_PI) + TWO_PI) % TWO_PI;
+// Day of year (1–365) → orbit angle, and back (rounded, wrapped to 1–365).
+function angleFromDoy(doy) { return wrapA(Math.PI - (doy - 172)/365.25*TWO_PI); }
+function doyFromAngle(a) {
+  const d = Math.round(172 + (Math.PI - a)/TWO_PI*365.25);
+  return ((d - 1) % 365 + 365) % 365 + 1;
+}
+// Today's day of year, clamped to 1–365 (Dec 31 of a leap year → 365).
+function doyToday() {
+  const n = new Date(), s0 = new Date(n.getFullYear(), 0, 0);
+  return Math.max(1, Math.min(365, Math.floor((n - s0)/864e5)));
+}
+// "Mar 21" style label. A fixed non-leap year keeps day ↔ date stable.
+function doyLabel(d) { return new Date(2026, 0, d).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}); }
+
+let earthAngle = angleFromDoy(doyToday());   // the app opens on today's date
+
+// Shortest angular distance between two orbit angles.
+const angDist = (a, b) => Math.abs(wrapA(a - b + Math.PI) - Math.PI);
+// Active season: the season nearest the Earth by orbit angle. It switches
+// at the halfway points (cross-quarter days, early Feb/May/Aug/Nov), with
+// 3° of hysteresis so it doesn't flicker when the Earth sits on a boundary.
+let _activeIdx = null;
+function activeSeason(a) {
+  let best = 0;
+  for (let i = 1; i < 4; i++) if (angDist(a, SEASONS[i].orbitAngle) < angDist(a, SEASONS[best].orbitAngle)) best = i;
+  if (_activeIdx !== null && _activeIdx !== best &&
+      angDist(a, SEASONS[_activeIdx].orbitAngle) < Math.PI/4 + 3*DEG) return _activeIdx;
+  return _activeIdx = best;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  OVERHEAD SKY  (2.0)
+//  Why: the old arrows were hand-tuned "night view" directions blended
+//  with a per-season galactic bias. The arrow now shows something exact:
+//  the observer's ZENITH — what is straight overhead at OBS_HOUR local
+//  time from latitude OBS_LAT — for wherever the Earth is on its orbit.
+//  OBS_LAT and OBS_HOUR are named constants because they are planned to
+//  become user settings in a later release.
+// ═══════════════════════════════════════════════════════════════
+const OBS_LAT  = 42;   // degrees north — Newton, MA
+const OBS_HOUR = 22;   // local time, 10 pm
+
+// Local sky frame for an Earth position ePos (unit space), in galactic
+// coordinates (+X anti-core, +Y galactic north):
+//   Z — zenith, N — north point, E — east point on the horizon;
+//   band — where the bright Milky Way band is centred in that sky
+//          ({v, alt, az} in degrees), or null if it is all below the horizon.
+function skyAt(ePos) {
+  const phi = OBS_LAT*DEG, n = rotAxisN;
+  // Anti-sun direction = local midnight.
+  const a = normalize([ePos[0]-SUN_POS[0], ePos[1]-SUN_POS[1], ePos[2]-SUN_POS[2]]);
+  const an = dot3(a, n);
+  // Midnight meridian: anti-sun direction projected onto the equator.
+  let e = normalize([a[0]-an*n[0], a[1]-an*n[1], a[2]-an*n[2]]);
+  // Turn it back by the hours before midnight (15° per hour); n × e points east.
+  const th = (OBS_HOUR - 24)*15*DEG, e0 = cross3(n, e);
+  e = normalize([0,1,2].map(i => Math.cos(th)*e[i] + Math.sin(th)*e0[i]));
+  // Tilt up from the equator by the latitude to reach the zenith.
+  const Z = [0,1,2].map(i =>  Math.cos(phi)*e[i] + Math.sin(phi)*n[i]);
+  const N = [0,1,2].map(i => -Math.sin(phi)*e[i] + Math.cos(phi)*n[i]);
+  const E = cross3(N, Z);
+  // Bright band: light-weighted centre of the visible Milky Way. Sample the
+  // galactic plane every 2° of longitude l (direction g; l = 0 is the core),
+  // weight by brightness (a floor plus a bump toward the core) and by
+  // altitude (dimmed near the horizon), skipping points below 3°.
+  let acc = [0,0,0], any = false;
+  for (let l = 0; l < 360; l += 2) {
+    const g = [-Math.cos(l*DEG), 0, Math.sin(l*DEG)], sa = dot3(g, Z);
+    if (sa < Math.sin(3*DEG)) continue;
+    const ll = ((l + 180) % 360) - 180;
+    const w = (0.25 + Math.exp(-((ll/35)**2))) * Math.pow(sa, 0.6);
+    acc = [acc[0]+w*g[0], acc[1]+w*g[1], acc[2]+w*g[2]]; any = true;
+  }
+  let band = null;
+  if (any) {
+    const v = normalize(acc);
+    band = {v, alt: Math.asin(dot3(v, Z))/DEG, az: (Math.atan2(dot3(v, E), dot3(v, N))/DEG + 360) % 360};
+  }
+  return {Z, N, E, band};
+}
+
+// ── "Galaxy view from Earth" card ───────────────────────────────
+// Words for the zenith Z relative to the galaxy: up = Z·galactic-north,
+// in = Z·toward-core (the core is at -X).
+function overheadWords(Z) {
+  const up = Z[1], io = -Z[0];
+  if (up >  0.85) return 'far above the disc · near its pole';
+  if (up < -0.85) return 'far below the disc · near its pole';
+  const v = up > 0.25 ? 'above the disc' : up < -0.25 ? 'below the disc' : 'along the disc';
+  const h = io > 0.25 ? 'toward the core' : io < -0.25 ? 'away from the core' : 'beside the core';
+  return v + ' · ' + h;
+}
+// Words for where the bright band is centred in the sky (from skyAt).
+function bandWords(b) {
+  if (!b) return 'below the horizon';
+  if (b.alt > 75) return 'overhead';
+  const pts = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  const d = pts[Math.round(b.az/22.5) % 16];
+  return (b.alt < 25 ? 'low in the ' : b.alt > 55 ? 'high in the ' : 'in the ') + d;
+}
+// Fill the card for the current Earth position and active season.
+// The two parts of the "Overhead" wording go on separate lines.
+function updateSkyCard(season) {
+  const el = document.getElementById('skycard');
+  const sk = skyAt(earthOnOrbit(earthAngle, ORBIT_R));
+  el.hidden = false;
+  const name = el.querySelector('.sc-season');
+  name.textContent = season.name;
+  name.style.color = season.color;
+  el.querySelector('.sc-date').textContent = doyLabel(doyFromAngle(earthAngle)) + ' · 10 pm · 42°N';
+  el.style.borderColor = season.color;
+  el.querySelector('.sc-over').textContent = overheadWords(sk.Z).replace(' · ', ',\n');
+  el.querySelector('.sc-band').textContent = bandWords(sk.band);
+}
+
+// Set by render() each frame, used to hit-test and drag the Earth.
+let earthScreen = null, lastScale = 1;
+// Screen positions of the four season names (set by render(), checked by
+// fitDefaultZoom()).
+let _seasonTipsS = [];
+// Orbit angle whose projected point (of 720 round the orbit) is nearest
+// the pointer — dragging the Earth slides it along its orbit.
+function angleFromPointer(px, py) {
+  let best = earthAngle, bd = Infinity;
+  for (let i = 0; i < 720; i++) {
+    const a = i/720*TWO_PI, q = proj(scale3(earthOnOrbit(a, ORBIT_R), lastScale));
+    const d = (q[0] - px)**2 + (q[1] - py)**2;
+    if (d < bd) { bd = d; best = a; }
+  }
+  return best;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  DISC LAYERING  (in front of / behind the galactic disc)
+//  Why: with a translucent, glowing disc the old single depth-sorted
+//  list can't show what lies on the far side of the disc. The disc is now
+//  a fixed layer and every other item is put in one of two groups:
+//    back  — hidden by the disc from this viewpoint: drawn FIRST, dimmed
+//            (DISC_BACK_ALPHA), so the disc then washes over it;
+//    front — everything else: drawn AFTER the disc.
+//  Labels are drawn last of all so they are never covered.
+//  Rule: a point is "behind" if the straight line from it toward the
+//  viewer crosses the disc plane (y = 0) inside the disc radius.
+//  Lines that cross y = 0 are split there and each part is classified on
+//  its own; a part is split again where its line of sight enters or leaves
+//  the disc, so only the stretch actually covered by the disc is dimmed.
+// ═══════════════════════════════════════════════════════════════
+
+const DISC_BACK_ALPHA = 0.65;   // opacity of items behind the disc
+
+// World-space unit vector pointing from the scene toward the viewer for
+// the current rotation: the rotated depth z' of any point p is dot(p, V)
+// and larger z' is nearer (that is how the painter's sort orders things).
+function viewVector() {
+  return [applyRot([1,0,0], rotX, rotY)[2],
+          applyRot([0,1,0], rotX, rotY)[2],
+          applyRot([0,0,1], rotX, rotY)[2]];
+}
+
+// Where the line of sight from p toward the viewer meets y = 0 (x, z only).
+function sightHit(p, V) {
+  const t = -p[1]/V[1];
+  return [p[0] + t*V[0], p[2] + t*V[2]];
+}
+
+// True if point p (unit space) is hidden by a disc of radius R.
+// Points in the plane, on the viewer's side, or seen exactly edge-on are
+// never behind.
+function isBehindDisc(p, V, R) {
+  if (Math.abs(p[1]) < 1e-9 || Math.abs(V[1]) < 1e-6) return false;
+  if (Math.sign(p[1]) === Math.sign(V[1])) return false;
+  const h = sightHit(p, V);
+  return Math.hypot(h[0], h[1]) < R;
+}
+
+function lerp3(a, b, t) { return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
+
+// Split segment a→b (unit space) into pieces that are each wholly in
+// front of or behind the disc. Returns [{a, b, behind}] in order a→b.
+function splitSegByDisc(a, b, V, R) {
+  // 1. Split where the segment crosses the disc plane y = 0.
+  const halves = [];
+  if ((a[1] > 0 && b[1] < 0) || (a[1] < 0 && b[1] > 0)) {
+    const m = lerp3(a, b, a[1]/(a[1]-b[1])); m[1] = 0;
+    halves.push([a, m], [m, b]);
+  } else halves.push([a, b]);
+
+  const out = [];
+  for (const [p, q] of halves) {
+    const midY = (p[1] + q[1])/2;
+    // On the viewer's side (or edge-on / in-plane): wholly in front.
+    if (Math.abs(midY) < 1e-9 || Math.abs(V[1]) < 1e-6 || Math.sign(midY) === Math.sign(V[1])) {
+      out.push({a: p, b: q, behind: false}); continue;
+    }
+    // 2. The sight-line hit point moves linearly along the part, so the
+    //    covered stretch is where |hp + t·d| < R: a quadratic in t.
+    const hp = sightHit(p, V), hq = sightHit(q, V);
+    const d = [hq[0]-hp[0], hq[1]-hp[1]];
+    const A = d[0]*d[0] + d[1]*d[1], B = 2*(hp[0]*d[0] + hp[1]*d[1]), C = hp[0]*hp[0] + hp[1]*hp[1] - R*R;
+    let t1 = 1, t2 = 0;                          // empty interval by default
+    if (A < 1e-12) { if (C < 0) { t1 = 0; t2 = 1; } }
+    else {
+      const disc = B*B - 4*A*C;
+      if (disc > 0) {
+        const r = Math.sqrt(disc);
+        t1 = Math.max(0, (-B - r)/(2*A)); t2 = Math.min(1, (-B + r)/(2*A));
+      }
+    }
+    if (t1 >= t2) { out.push({a: p, b: q, behind: false}); continue; }
+    const p1 = lerp3(p, q, t1), p2 = lerp3(p, q, t2);
+    if (t1 > 1e-6) out.push({a: p, b: p1, behind: false});
+    out.push({a: p1, b: p2, behind: true});
+    if (t2 < 1 - 1e-6) out.push({a: p2, b: q, behind: false});
+  }
+  return out;
+}
+
+// Split a closed polyline (unit space, last point may repeat the first)
+// into runs that are wholly in front of or behind the disc.
+// Returns [{pts, behind}]; neighbouring pieces of a run are merged so
+// dashed strokes stay continuous.
+function splitLoopByDisc(pts, V, R) {
+  const runs = [];
+  const n = pts.length;
+  for (let i = 0; i < n - 1; i++) {
+    for (const piece of splitSegByDisc(pts[i], pts[i+1], V, R)) {
+      const last = runs[runs.length - 1];
+      if (last && last.behind === piece.behind) last.pts.push(piece.b);
+      else runs.push({pts: [piece.a, piece.b], behind: piece.behind});
+    }
+  }
+  // Join the final run onto the first if the loop closes on the same group.
+  if (runs.length > 1 && runs[0].behind === runs[runs.length-1].behind) {
+    const lastRun = runs.pop();
+    runs[0].pts = lastRun.pts.concat(runs[0].pts.slice(1));
+  }
+  return runs;
+}
+
+// Clip a closed polygon to one side of y = 0 (Sutherland–Hodgman).
+// sign = +1 keeps y ≥ 0, -1 keeps y ≤ 0. Used to split the faint orbit
+// fill into its above- and below-plane halves.
+function clipPolyY(pts, sign) {
+  const out = [];
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i+1)%n];
+    const pin = sign*p[1] >= 0, qin = sign*q[1] >= 0;
+    if (pin) out.push(p);
+    if (pin !== qin) { const m = lerp3(p, q, p[1]/(p[1]-q[1])); m[1] = 0; out.push(m); }
+  }
+  return out;
+}
 
 // ═══════════════════════════════════════════════════════════════
 //  DRAW
@@ -476,7 +1060,15 @@ function drawArrow(p3from, p3to, color, lineW, headSize) {
   ctx.lineWidth = lineW||2;
   ctx.setLineDash([]);
   ctx.stroke();
-  // Arrowhead
+  drawArrowHead(p3from, p3to, color, lineW, headSize);
+}
+
+// Arrowhead only (open V at p3to, pointing along p3from→p3to). Split out
+// of drawArrow so a seasonal arrow's head can be layered (in front of /
+// behind the galactic disc) separately from its shaft.
+function drawArrowHead(p3from, p3to, color, lineW, headSize) {
+  const a = proj(p3from);
+  const b = proj(p3to);
   const angle = Math.atan2(b[1]-a[1], b[0]-a[0]);
   const s = headSize||10;
   ctx.beginPath();
@@ -486,6 +1078,7 @@ function drawArrow(p3from, p3to, color, lineW, headSize) {
   ctx.lineTo(b[0]-s*Math.cos(angle+0.38), b[1]-s*Math.sin(angle+0.38));
   ctx.strokeStyle = color;
   ctx.lineWidth = lineW||2;
+  ctx.setLineDash([]);
   ctx.stroke();
 }
 
@@ -530,12 +1123,19 @@ function dot(p3, color, r) {
 
 function label(p3, text, color, offx, offy, align, size) {
   const p = proj(p3);
-  ctx.font = (size||11)+'px Space Mono';
+  // Default size 11 → 13 px for readability over the star-filled disc.
+  ctx.font = (size||13)+'px Space Mono';
   ctx.textAlign = align||'center';
   ctx.textBaseline = 'middle';
   // Dark shadow so labels read clearly over any geometry or disc
   ctx.shadowColor = 'rgba(0, 0, 8, 0.95)';
   ctx.shadowBlur = 5;
+  // Dark outline under the fill: the busy, bright disc can sit right
+  // behind any label, and a shadow alone wasn't enough to separate them.
+  ctx.lineWidth = 4;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(3,4,12,0.85)';
+  ctx.strokeText(text, p[0]+(offx||0), p[1]+(offy||0));
   ctx.fillStyle = color||'#fff';
   ctx.fillText(text, p[0]+(offx||0), p[1]+(offy||0));
   ctx.shadowColor = 'transparent';
@@ -600,6 +1200,98 @@ function drawShadedSphere(cx, cy, r, L, baseColor) {
   ctx.stroke();
 }
 
+// Find the scale (zoom 1) at which a disc of radius R, seen in the
+// DEFAULT view through project(), spans `frac` of a canvas `w` px wide.
+// Bisection on the projected rim; result cached per (w, R, frac) because
+// it only changes when the canvas is resized.
+let _fitCache = null;
+function fitDiscScale(w, R, frac) {
+  const key = w + '|' + R + '|' + frac;
+  if (_fitCache && _fitCache.key === key) return _fitCache.s;
+  const span = s => {
+    let mn = Infinity, mx = -Infinity;
+    for (let i = 0; i < 96; i++) {
+      const a = i/96*2*Math.PI;
+      const r = applyRot([R*Math.cos(a)*s, 0, R*Math.sin(a)*s], DEFAULT_RX, DEFAULT_RY);
+      // Goes through project() itself, so it always matches the current
+      // (corrected, near-is-larger) perspective.
+      const x = project(r, 1, 0, 0)[0];
+      if (x < mn) mn = x; if (x > mx) mx = x;
+    }
+    return mx - mn;
+  };
+  let lo = 1, hi = w*frac/(2*R);        // perspective only ever widens it
+  for (let i = 0; i < 40; i++) {
+    const m = (lo + hi)/2;
+    if (span(m) > w*frac) hi = m; else lo = m;
+  }
+  _fitCache = {key, s: lo};
+  return lo;
+}
+
+// Find the largest scale (zoom 1) at which the outermost labels, seen in
+// the DEFAULT view through project(), stay at least `pad` px inside the top
+// and bottom of a canvas `h` px tall. Replaces the old fixed height limit
+// (SCALE_V_EXT / SCALE_V_PAD): with perspective, a label's distance from
+// the centre grows faster than the scale, so no single fixed ratio worked
+// for both iPad and wide desktop canvases. Here the real label boxes are
+// projected and tested, mirroring how render() places them:
+//   • GAL. NORTH / GAL. SOUTH — 13 px text at ±AXIS_L·1.08, nudged ∓s·0.04;
+//   • (2.0) each season name — 17 px, SEASON_NAME_DY px beyond its own
+//     season-position overhead arrow tip (above if that arrow points up the
+//     screen, below if down). Tested at the active season's pill height
+//     (28 px) for all four, so the size doesn't depend on the date.
+// Labels use textBaseline 'middle', so each spans y ± height/2.
+// Bisection over [1, sMax]; the caller passes the disc-width fit as sMax,
+// since SCALE is the smaller of the two anyway (and this keeps the search
+// clear of the projection's singularity at very large scales).
+// Cached per (w, h, geometry) because it only changes on resize.
+let _labelFitCache = null;
+function fitLabelScale(w, h, pad, sMax, axisL, orbitR, arrowL) {
+  const key = [w, h, pad, sMax, axisL, orbitR, arrowL].join('|');
+  if (_labelFitCache && _labelFitCache.key === key) return _labelFitCache.s;
+
+  // Canvas y (relative to the centre) of a unit-space point in the default view.
+  const yOf = (p, sc) => project(applyRot(scale3(p, sc), DEFAULT_RX, DEFAULT_RY), 1, 0, 0)[1];
+  const seasons = SEASONS.map(s2 => ({
+    e: earthOnOrbit(s2.orbitAngle, orbitR), tip: seasonArrowTip(s2, orbitR, arrowL)
+  }));
+  // Label boxes [centre y, height] at scale sc.
+  const boxes = sc => {
+    const out = [
+      [yOf([0,  axisL*1.08, 0], sc) - sc*0.04, 13],   // GAL. NORTH
+      [yOf([0, -axisL*1.08, 0], sc) + sc*0.04, 13],   // GAL. SOUTH
+    ];
+    for (const ss of seasons) {
+      const ty = yOf(ss.tip, sc), DY = ty > yOf(ss.e, sc) ? SEASON_NAME_DY : -SEASON_NAME_DY;
+      out.push([ty + DY, 28]);
+    }
+    return out;
+  };
+
+  // True if every label box fits inside [pad, h - pad] at scale sc.
+  const fits = sc => {
+    for (const [cy, size] of boxes(sc)) {
+      const y = h/2 + cy;
+      if (y - size/2 < pad || y + size/2 > h - pad) return false;
+    }
+    return true;
+  };
+
+  let result;
+  if (fits(sMax)) result = sMax;
+  else {
+    let lo = 1, hi = sMax;
+    for (let i = 0; i < 40; i++) {
+      const m = (lo + hi)/2;
+      if (fits(m)) lo = m; else hi = m;
+    }
+    result = lo;
+  }
+  _labelFitCache = {key, s: result};
+  return result;
+}
+
 // Compute average Z depth of a polygon for painter's algorithm
 function polyDepth(pts3) {
   const rot = pts3.map(p => applyRot(p, rotX, rotY));
@@ -629,125 +1321,178 @@ function render() {
     ctx.fill();
   });
 
-  // Scale so the model fills the full-width canvas at any aspect ratio.
-  // W() * 0.40 prevents over-scaling on very wide screens; H() * 0.44 is the
-  // binding constraint in typical landscape, producing ~7% larger model than
-  // the old sidebar layout. In portrait the W term takes over automatically.
-  const SCALE = Math.min(W() * 0.40, H() * 0.44) * zoom;
-
-  const GAL_R   = 1.15;  // galactic disk radius — larger (+15%)
+  const GAL_R   = 1.32;  // galactic disk radius — 1.15 → 1.32 for the portrait disc, so it dominates the frame
   const CEQ_R   = 0.17;  // celestial equator radius — smaller (-15%)
-  const ORBIT_R = 0.15;  // Earth orbit/ecliptic radius — smaller (-15%)
-  const AXIS_L  = 0.62;  // galactic N/S axis — scales with disk
+  // ORBIT_R (Earth orbit radius, 0.15) is now module-level — see GEOMETRY.
+  const AXIS_L  = 0.50;  // galactic N/S axis — 0.62 → 0.50, keeps GAL. NORTH/SOUTH in frame with the bigger disc
   const ROT_L   = 0.24;  // rotation axis half-length — slightly smaller
-  const ARROW_L = 0.52;  // seasonal view arrow length
+  const ARROW_L = 0.52;  // overhead arrow length
+
+  // Scale so the galactic disc spans 95% of the canvas width (fraction
+  // raised 0.86 → 1.0 to fill the frame, then trimmed to 0.95 once the
+  // corrected perspective enlarged the near side and pushed the Autumn
+  // and Winter labels off-screen on iPad), but never taller than the
+  // canvas allows. Both limits are measured in the DEFAULT view (not the
+  // current one) so dragging never changes the size.
+  //  • Width: project() applies a perspective whose strength is fixed in
+  //    pixels (PROJ_FOV), so the projected disc is lopsided (near side
+  //    larger) and wider than 2·GAL_R·SCALE. fitDiscScale() finds the
+  //    scale at which the projected rim spans 95% of the width.
+  //  • Height: fitLabelScale() finds the largest scale at which the
+  //    outermost labels (GAL. NORTH/SOUTH and the two-line seasonal label
+  //    blocks, text height included) stay at least LABEL_PAD px inside the
+  //    canvas top and bottom. This replaced a fixed ratio (SCALE_V_EXT /
+  //    SCALE_V_PAD), which could not fit both iPad and wide desktop
+  //    canvases once the perspective was corrected.
+  const LABEL_PAD = 16;
+  const discFit  = fitDiscScale(W(), GAL_R, 0.95);
+  const labelFit = fitLabelScale(W(), H(), LABEL_PAD, discFit, AXIS_L, ORBIT_R, ARROW_L);
+  const SCALE = Math.min(discFit, labelFit) * zoom;
 
   // Scale all geometry
   const s = SCALE;
   function sv(v) { return scale3(v, s); }
   function sp(p) { return scale3(p, s); }  // scale a position
 
-  // ── Build draw list with depth for painter's algorithm ────────
-  const drawList = [];
+  // ── Build draw lists ─────────────────────────────────────────
+  // The galactic disc is no longer a depth-sorted item: it is a fixed
+  // layer (see DISC LAYERING). Every other item goes into `back` (hidden
+  // by the disc from this viewpoint) or `front`; text goes into `labels`.
+  // Draw order: back (dimmed) → disc layer → front → labels.
+  // Within back and front the existing painter's-algorithm sort is kept:
+  // items keep the same depth values they had before the split, and the
+  // stable sort keeps their original order where depths tie.
+  const back = [], front = [], labels = [];
+  const V = viewVector();                       // toward the viewer, world space
+  const behind = p => isBehindDisc(p, V, GAL_R);  // p in unit space
 
-  // Helper to push an item
-  function push(depth, fn) { drawList.push({depth, fn}); }
+  // Push a drawable into the back or front group.
+  function push(depth, fn, isBehind) { (isBehind ? back : front).push({depth, fn}); }
+  // Labels are always drawn last, in the order pushed.
+  function pushLabel(fn) { labels.push(fn); }
+  // Push a line (unit-space endpoints) split at the disc plane and at the
+  // disc's covered stretch; each piece goes to its own group.
+  function pushLine(depth, a, b, color, lw, dash) {
+    for (const pc of splitSegByDisc(a, b, V, GAL_R)) {
+      push(depth, () => drawLine(sv(pc.a), sv(pc.b), color, lw, dash), pc.behind);
+    }
+  }
 
-  // ── Galactic plane ──────────────────────────────────────────
-  const galPts = makeDisc(0,0,0, GAL_R, GAL_R, 72).map(p=>sv(p));
-  push(polyDepth(galPts.slice(0,4)), () => {
-    drawPoly(galPts, 'rgba(245,166,35,0.75)', 'rgba(245,166,35,0.07)', 1.5);
-  });
-
-  // Galactic disk faint Z-orientation line
+  // Galactic disk faint Z-orientation line (lies in the plane → front)
   push(0, () => {
     drawLine(sv([0,0,-GAL_R]), sv([0,0,GAL_R]), 'rgba(245,166,35,0.12)', 1, [6,6]);
-  });
+  }, false);
 
-  // Core glow — at galactic centre [0,0,0], distinct amber/orange
+  // Core glow — at galactic centre [0,0,0] (in the plane → front).
+  // Warm white (CORE_RGB) instead of the old blue, to match the bulge of
+  // the portrait disc; the old blue clashed with the star colours and with
+  // Winter's blue arrow.
   push(0, () => {
     const cp = proj(sv(CORE_POS));
+    const c = CORE_RGB.join(',');
     const gr = ctx.createRadialGradient(cp[0],cp[1],0,cp[0],cp[1],s*0.14);
-    gr.addColorStop(0,   'rgba(90,180,255,1)');
-    gr.addColorStop(0.25,'rgba(60,140,255,0.8)');
-    gr.addColorStop(0.6, 'rgba(30,80,200,0.3)');
-    gr.addColorStop(1,   'rgba(30,80,200,0)');
+    gr.addColorStop(0,   `rgba(${c},1)`);
+    gr.addColorStop(0.25,`rgba(${c},0.8)`);
+    gr.addColorStop(0.6, `rgba(${c},0.3)`);
+    gr.addColorStop(1,   `rgba(${c},0)`);
     ctx.beginPath(); ctx.arc(cp[0],cp[1],s*0.14,0,Math.PI*2);
     ctx.fillStyle = gr; ctx.fill();
     ctx.beginPath(); ctx.arc(cp[0],cp[1],5,0,Math.PI*2);
-    ctx.fillStyle='#5ab4ff'; ctx.fill();
-    label(sv(CORE_POS), 'GALACTIC CORE', 'rgba(90,180,255,0.95)', 0, s*-0.24, 'center', 12);
-    label(sv(CORE_POS), '(Sagittarius)', 'rgba(130,190,255,0.6)', 0, s*-0.18, 'center', 10);
+    ctx.fillStyle=`rgb(${c})`; ctx.fill();
+  }, false);
+  // Core labels: neutral pale (no longer blue) to go with the warm core.
+  pushLabel(() => {
+    label(sv(CORE_POS), 'GALACTIC CORE', 'rgba(225,230,245,0.9)', 0, s*-0.24, 'center', 12);
+    label(sv(CORE_POS), '(Sagittarius)', 'rgba(225,230,245,0.6)', 0, s*-0.18, 'center', 10);
   });
 
   // ── Galactic N/S axis ───────────────────────────────────────
-  push(0, () => {
-    drawLine(sv(CORE_POS), sv([0,AXIS_L,0]), 'rgba(100,181,246,0.6)', 1.5, [5,5]);
-    drawLine(sv(CORE_POS), sv([0,-AXIS_L,0]),'rgba(239,154,154,0.6)', 1.5, [5,5]);
-    dot(sv([0,AXIS_L,0]),  '#64b5f6', 4);
-    dot(sv([0,-AXIS_L,0]), '#ef9a9a', 4);
-    label(sv([0,AXIS_L*1.08,0]),  'GAL. NORTH', '#64b5f6', 0, -s*0.04, 'center', 11);
-    label(sv([0,-AXIS_L*1.08,0]), 'GAL. SOUTH', '#ef9a9a', 0,  s*0.04, 'center', 11);
+  // Each half starts at the core (y = 0), so it lies wholly on one side
+  // of the plane; pushLine still splits off the stretch the disc covers.
+  pushLine(0, CORE_POS, [0, AXIS_L,0], 'rgba(100,181,246,0.6)', 1.5, [5,5]);
+  pushLine(0, CORE_POS, [0,-AXIS_L,0], 'rgba(239,154,154,0.6)', 1.5, [5,5]);
+  push(0, () => dot(sv([0, AXIS_L,0]), '#64b5f6', 4), behind([0, AXIS_L,0]));
+  push(0, () => dot(sv([0,-AXIS_L,0]), '#ef9a9a', 4), behind([0,-AXIS_L,0]));
+  pushLabel(() => {
+    // 11 → 13 px (readability over the portrait disc)
+    label(sv([0,AXIS_L*1.08,0]),  'GAL. NORTH', '#64b5f6', 0, -s*0.04, 'center', 13);
+    label(sv([0,-AXIS_L*1.08,0]), 'GAL. SOUTH', '#ef9a9a', 0,  s*0.04, 'center', 13);
   });
 
-  // Z-axis cross line (faint orientation guide only)
+  // Z-axis cross line (faint orientation guide only; in the plane → front)
   push(0, () => {
     drawLine(sv([0,0,-GAL_R]), sv([0,0,GAL_R]), 'rgba(245,166,35,0.12)', 1, [6,6]);
-  });
+  }, false);
 
   // ── Earth orbit = ecliptic plane — centred on SUN_POS ─────────
   // This ellipse IS the ecliptic — Earth's seasonal positions lie on it.
   // The separate larger ecliptic disc has been removed as redundant.
-  const orbitPts = makeOrbit(ORBIT_R, 64).map(p=>sv(p));
+  const orbitU   = makeOrbit(ORBIT_R, 64);        // unit space
+  const orbitPts = orbitU.map(p=>sv(p));
 
   // ── Pre-compute orbit screen extents for label placement ───────
   // The ecliptic ring is projected to an ellipse whose screen-space extents
-  // vary with rotation. We measure them once per frame so that the EARTH, SUN,
-  // and ECLIPTIC labels can be positioned OUTSIDE the projected ellipse at all
-  // rotation angles, preventing overlap with the ring line.
-  const _sunScrn   = proj(sv(SUN_POS));
+  // vary with rotation. We measure them once per frame so that the EARTH
+  // label can be positioned OUTSIDE the projected ellipse at all rotation
+  // angles, preventing overlap with the ring line.
   const _projOrbit = orbitPts.map(p => proj(p));
-  let _orbTopY = Infinity, _orbBotY = -Infinity;
-  let _orbFarIdx = 0, _orbFarDist = -Infinity;
-  _projOrbit.forEach((p, i) => {
-    if (p[1] < _orbTopY) _orbTopY = p[1];
-    if (p[1] > _orbBotY) _orbBotY = p[1];
-    // Track the orbit point furthest from the Sun/Earth dot in screen space —
-    // this becomes the anchor for the ECLIPTIC label, keeping it on the ring
-    // rim but as far from the crowded Earth/Sun/label cluster as possible.
-    const dx = p[0] - _sunScrn[0], dy = p[1] - _sunScrn[1];
-    const dist = Math.sqrt(dx*dx + dy*dy);
-    if (dist > _orbFarDist) { _orbFarDist = dist; _orbFarIdx = i; }
-  });
+  let _orbTopY = Infinity;
+  _projOrbit.forEach(p => { if (p[1] < _orbTopY) _orbTopY = p[1]; });
   // Fixed pixel clearance between the ring edge and the nearest label edge.
   // 16 px is enough to read clearly without pushing labels too far at any
   // viewport size (the ring stroke is only 1.4 px wide).
   const RING_PAD = 16;
 
-
-  push(polyDepth(orbitPts.slice(0,4)), () => {
-    drawPoly(orbitPts, 'rgba(165,214,167,0.7)', 'rgba(165,214,167,0.04)', 1.4, [3,4]);
+  // The orbit ring is tilted 60° to the galactic plane, so half of it is
+  // above y = 0 and half below. Its faint fill is clipped into those two
+  // halves and its dashed outline is split into front/behind runs. All
+  // parts keep the ring's original depth so the sort order is unchanged.
+  {
+    const orbitDepth = polyDepth(orbitPts.slice(0,4));
+    const ring = orbitU.slice(0, -1);              // drop repeated closing point
+    for (const sign of [1, -1]) {
+      const half = clipPolyY(ring, sign);
+      if (half.length < 3) continue;
+      const c = half.reduce((acc, p) => add3(acc, p), [0,0,0]).map(v => v/half.length);
+      const halfS = half.map(p => sv(p));
+      push(orbitDepth, () => drawPoly(halfS, null, 'rgba(165,214,167,0.04)'), behind(c));
+    }
+    for (const run of splitLoopByDisc(orbitU, V, GAL_R)) {
+      const runS = run.pts.map(p => proj(sv(p)));
+      push(orbitDepth, () => {
+        ctx.beginPath();
+        ctx.moveTo(runS[0][0], runS[0][1]);
+        for (let i = 1; i < runS.length; i++) ctx.lineTo(runS[i][0], runS[i][1]);
+        ctx.strokeStyle = 'rgba(165,214,167,0.7)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([3,4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }, run.behind);
+    }
     // ECLIPTIC label removed — ring is self-evident.
-  });
+  }
 
   const eu = EARTH_POS;
 
-  // ── Sun — at SUN_POS (offset from galactic core) ────────────
+  // ── Sun — at SUN_POS (in the plane → front) ─────────────────
   // depth 1 so the sun dot renders on top of the Earth dot (depth 0)
   push(1, () => {
     const sp2 = proj(sv(SUN_POS));
+    // Deeper orange than before so the Sun stands apart from the now
+    // warm-white galactic core and the yellow-white disc stars.
     const sg = ctx.createRadialGradient(sp2[0],sp2[1],0,sp2[0],sp2[1],s*0.055);
-    sg.addColorStop(0,   'rgba(255,224,60,1)');
-    sg.addColorStop(0.45,'rgba(255,160,0,0.65)');
-    sg.addColorStop(1,   'rgba(255,100,0,0)');
+    sg.addColorStop(0,   'rgba(255,196,96,1)');
+    sg.addColorStop(0.35,'rgba(255,140,30,0.7)');
+    sg.addColorStop(1,   'rgba(255,90,0,0)');
     ctx.beginPath(); ctx.arc(sp2[0],sp2[1],s*0.055,0,Math.PI*2);
     ctx.fillStyle = sg; ctx.fill();
     ctx.beginPath(); ctx.arc(sp2[0],sp2[1],7,0,Math.PI*2);
-    ctx.fillStyle='#ffe066'; ctx.fill();
+    ctx.fillStyle='#ffab40'; ctx.fill();
     // SUN label removed — the glowing dot is self-evident as the Sun.
-  });
+  }, false);
 
-  // ── Earth ───────────────────────────────────────────────────
+  // ── Earth (in the plane → front) ────────────────────────────
   push(0, () => {
     const ep = proj(sv(eu));
     const eg = ctx.createRadialGradient(ep[0],ep[1],0,ep[0],ep[1],s*0.055);
@@ -759,6 +1504,9 @@ function render() {
     ctx.fillStyle='#a8d8ea'; ctx.fill();
     ctx.beginPath(); ctx.arc(ep[0],ep[1],6,0,Math.PI*2);
     ctx.strokeStyle='rgba(255,255,255,0.8)'; ctx.lineWidth=1.5; ctx.stroke();
+  }, false);
+  pushLabel(() => {
+    const ep = proj(sv(eu));
     // EARTH label: place above the topmost point of the projected orbit ring.
     // textBaseline is 'middle', so subtract half the font height so the text
     // bottom sits RING_PAD above the ring's highest screen pixel.
@@ -771,13 +1519,61 @@ function render() {
     // label(sv(eu), 'Orion Spur, ~26kly from core', 'rgba(255,255,255,0.65)', s*0.34, _earthLabelOffy + 14, 'left', 9);
   });
 
-  // ── Seasonal view arrows ─────────────────────────────────────
-  SEASONS.forEach((s2, i) => {
-    if (!seasonVisible[i]) return;
-    const ePos = earthOnOrbit(s2.orbitAngle, ORBIT_R);
+  // ── Season markers on the orbit ──────────────────────────────
+  // (2.0) The four seasonal Earths are gone; each season's position is
+  // marked by a small dot in its colour (3 px), the active season's dot
+  // larger (5 px) with a 9 px ring.
+  //
+  // Season names (2.0): all four, each placed beyond its OWN season-position
+  // overhead arrow tip — above it if that arrow points up the screen, below
+  // if down — so they stay put while the Earth moves. The active season's
+  // name is full strength on a rounded dark pill outlined in its colour;
+  // the others are drawn at 45% opacity. All 17 px.
+  const _act = activeSeason(earthAngle);
+  updateSkyCard(SEASONS[_act]);
+  _seasonTipsS = [];
+  SEASONS.forEach((s3, j) => {
+    const p3 = earthOnOrbit(s3.orbitAngle, ORBIT_R);
+    const on = j === _act;
+    push(0, () => {
+      const q = dot(sv(p3), s3.color, on ? 5 : 3);
+      if (on) { ctx.beginPath(); ctx.arc(q[0], q[1], 9, 0, Math.PI*2); ctx.strokeStyle = s3.color; ctx.lineWidth = 1.5; ctx.stroke(); }
+    }, behind(p3));
+
+    const tip3 = sv(seasonArrowTip(s3, ORBIT_R, ARROW_L));
+    const tp = proj(tip3), DY = tp[1] > proj(sv(p3))[1] ? SEASON_NAME_DY : -SEASON_NAME_DY;
+    _seasonTipsS.push([tp[0], tp[1] + DY]);
+    pushLabel(() => {
+      if (on) {
+        ctx.font = '17px Space Mono';
+        const tw = ctx.measureText(s3.name).width, pw = tw + 22, ph = 28;
+        const px = tp[0] - pw/2, py = tp[1] + DY - ph/2;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(px, py, pw, ph, 14); else ctx.rect(px, py, pw, ph);
+        ctx.fillStyle = 'rgba(8,11,24,0.85)'; ctx.fill();
+        ctx.lineWidth = 1.6; ctx.strokeStyle = s3.color; ctx.stroke();
+        label(tip3, s3.name, s3.color, 0, DY, 'center', 17);
+      } else {
+        ctx.globalAlpha = 0.45;
+        label(tip3, s3.name, s3.color, 0, DY, 'center', 17);
+        ctx.globalAlpha = 1;
+      }
+    });
+  });
+
+  // ── The moving Earth and its arrow ───────────────────────────
+  // One Earth at earthAngle, drawn in the active season's colour. Its
+  // parts are layered against the galactic disc separately: the sphere and
+  // its rotation-axis indicator by the Earth's position, the arrow shaft
+  // and the Sun–Earth tie line piece by piece, the arrowhead by its tip.
+  {
+    const s2 = SEASONS[_act];
+    const ePos = earthOnOrbit(earthAngle, ORBIT_R);
     const ePosS = sv(ePos);
-    const arrowTip = nightViewArrow(ePos, scale3(s2.galBias, 0.5), ARROW_L);
+    // (2.0) The arrow points straight overhead: Earth + zenith × ARROW_L.
+    const arrowTip = add3(ePos, scale3(skyAt(ePos).Z, ARROW_L));
     const arrowTipS = sv(arrowTip);
+    const earthBehind = behind(ePos);
 
     // Earth position on orbit
     const capturedEPos = ePos;
@@ -791,120 +1587,123 @@ function render() {
       const L = applyRot(toSun, rotX, rotY);
       const ep_s = proj(ePosS);
       drawShadedSphere(ep_s[0], ep_s[1], 12.75, L, s2.color); // -15% radius
-      drawArrow(ePosS, arrowTipS, s2.color, 2, 10);
-      label(arrowTipS, s2.name, s2.color, 0, s*(s2.labelOffY ?? -0.08), 'center', 16);
-      label(arrowTipS, s2.quadrant, 'rgba(255,255,255,0.75)', 0, s*(s2.quadrantOffY ?? 0.10), 'center', 16);
+    }, earthBehind);
 
-      // Small line from sun to Earth position (to show orbital connection)
-      drawLine(sv(SUN_POS), ePosS, 'rgba(255,255,255,0.12)', 1, [2,4]);
+    // Arrow shaft (split at the plane / disc edge) and arrowhead (by tip).
+    // Line width 2 → 2.6 (~30% thicker) and head 10 → 11 px so the arrows
+    // hold their own against the bright, textured disc.
+    for (const pc of splitSegByDisc(ePos, arrowTip, V, GAL_R)) {
+      push(0, () => drawLine(sv(pc.a), sv(pc.b), s2.color, 2.6), pc.behind);
+    }
+    push(0, () => drawArrowHead(ePosS, arrowTipS, s2.color, 2.6, 11), behind(arrowTip));
 
-      // ── Earth rotation axis indicator (all seasons) ──────────────
-      // Shows Earth's rotation axis as two short stubs protruding from the
-      // north and south poles of the sphere, plus a small CCW curved arrow
-      // at the north tip. Same rotAxisN orientation and styling for all seasons.
-      {
-        // The sphere is drawn at a fixed 15 screen-px radius regardless of
-        // zoom. Converting to unit space: poleOffset = (15+margin) / s ensures
-        // the stubs start visually outside the sphere at all zoom levels.
-        const poleOffset = (12.75 + 3) / s;   // unit-space offset to clear sphere
-        const stubLen    = 10 / s;          // stub length (≈10 screen px)
+    // Remember where the Earth is on screen (for hit-testing the drag).
+    earthScreen = proj(ePosS);
 
-        // North pole stub end-points in unit space, along +rotAxisN
-        const nBase = [
-          capturedEPos[0] + rotAxisN[0] * poleOffset,
-          capturedEPos[1] + rotAxisN[1] * poleOffset,
-          capturedEPos[2] + rotAxisN[2] * poleOffset,
-        ];
-        const nTip = [
-          capturedEPos[0] + rotAxisN[0] * (poleOffset + stubLen),
-          capturedEPos[1] + rotAxisN[1] * (poleOffset + stubLen),
-          capturedEPos[2] + rotAxisN[2] * (poleOffset + stubLen),
-        ];
-        // South pole stub end-points along -rotAxisN
-        const sBase = [
-          capturedEPos[0] - rotAxisN[0] * poleOffset,
-          capturedEPos[1] - rotAxisN[1] * poleOffset,
-          capturedEPos[2] - rotAxisN[2] * poleOffset,
-        ];
-        const sTip = [
-          capturedEPos[0] - rotAxisN[0] * (poleOffset + stubLen),
-          capturedEPos[1] - rotAxisN[1] * (poleOffset + stubLen),
-          capturedEPos[2] - rotAxisN[2] * (poleOffset + stubLen),
-        ];
+    // Small line from sun to Earth position (to show orbital connection)
+    pushLine(0, SUN_POS, ePos, 'rgba(255,255,255,0.12)', 1, [2,4]);
 
-        const axisColor = 'rgba(255,255,255,0.65)';
-        drawLine(sv(nBase), sv(nTip), axisColor, 1.5);
-        drawLine(sv(sBase), sv(sTip), axisColor, 1.5);
+    // ── Earth rotation axis (2.0) ─────────────────────────────────
+    // Heavier and clearer than before; the curved rotation arrow is gone.
+    // A faint line runs through the globe (so the axis reads against the
+    // day/night shading); 22 px stubs stick out at each pole over a dark
+    // halo for contrast against the stars (north bright, south dimmer); a
+    // white dot marks the north pole and a bold "N" sits beyond the north
+    // tip. Grouped with the Earth (same side of the disc).
+    const R_PX    = 12.75;                 // sphere screen radius (px)
+    const surf    = R_PX / s;              // pole on the sphere surface, unit space
+    const stubLen = 22 / s;                // stub ≈ 22 screen px
+    const at = k => [ePos[0] + rotAxisN[0]*k, ePos[1] + rotAxisN[1]*k, ePos[2] + rotAxisN[2]*k];
+    const nBase = at(surf), nTip = at(surf + stubLen);
+    const sBase = at(-surf), sTip = at(-surf - stubLen);
+    // Screen direction from the Earth's centre out through the north tip:
+    // the "N" is pushed out along it, and the date tag goes on the other side.
+    const _pc = proj(ePosS), _pt = proj(sv(nTip));
+    let nDx = _pt[0] - _pc[0], nDy = _pt[1] - _pc[1];
+    { const dl = Math.hypot(nDx, nDy) || 1; nDx /= dl; nDy /= dl; }
 
-        // ── CCW rotation arc at north tip ─────────────────────────────
-        // Build an orthonormal basis {uVec, vVec} for the plane perpendicular
-        // to rotAxisN. By construction cross(uVec, vVec) = rotAxisN, so
-        // increasing arc angle is CCW when viewed from the +rotAxisN side
-        // (Earth's north pole) — matching Earth's actual west-to-east rotation.
-        let uVec = cross3(rotAxisN, [0, 1, 0]);
-        if (dot3(uVec, uVec) < 0.001) uVec = cross3(rotAxisN, [1, 0, 0]);
-        uVec = normalize(uVec);
-        const vVec = normalize(cross3(rotAxisN, uVec));
+    push(0, () => {
+      const halo = 'rgba(3,4,12,0.75)';
+      // through-line across the globe
+      drawLine(sv(sBase), sv(nBase), 'rgba(255,255,255,0.55)', 1.6);
+      // stubs: halo first, then the bright line
+      drawLine(sv(nBase), sv(nTip), halo, 5);
+      drawLine(sv(sBase), sv(sTip), halo, 5);
+      drawLine(sv(nBase), sv(nTip), 'rgba(255,255,255,0.95)', 2.4);
+      drawLine(sv(sBase), sv(sTip), 'rgba(255,255,255,0.6)', 2.0);
+      // "N" just beyond the north tip, with a dark outline
+      const pt = proj(sv(nTip));
+      ctx.save();
+      ctx.font = '700 14px "Space Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(3,4,12,0.9)';
+      ctx.strokeText('N', pt[0] + nDx*11, pt[1] + nDy*11);
+      ctx.fillStyle = '#ffffff'; ctx.fillText('N', pt[0] + nDx*11, pt[1] + nDy*11);
+      ctx.restore();
+      // white dot at the north pole
+      const pn = proj(sv(nBase));
+      ctx.beginPath(); ctx.arc(pn[0], pn[1], 2.2, 0, Math.PI*2); ctx.fillStyle = '#ffffff'; ctx.fill();
+    }, earthBehind);
 
-        const arcR    = 7.9 / s;          // arc radius ≈ 7.9 screen px (+15% diameter)
-        const arcGap  = Math.PI * 0.22;  // gap at non-arrow end, keeping arrowhead visually separate
-        const arcSpan = Math.PI * 2 - arcGap;
-        const arcSegs = 16;
-        const arcColor = 'rgba(255,255,255,0.6)';
-
-        // Helper: 3D point on the arc at angle t, centered on nTip
-        const mkArcPt = t => [
-          nTip[0] + arcR * (Math.cos(t) * uVec[0] + Math.sin(t) * vVec[0]),
-          nTip[1] + arcR * (Math.cos(t) * uVec[1] + Math.sin(t) * vVec[1]),
-          nTip[2] + arcR * (Math.cos(t) * uVec[2] + Math.sin(t) * vVec[2]),
-        ];
-
-        // Draw arc as 3D line segments so it foreshortens with rotation
-        for (let k = 0; k < arcSegs; k++) {
-          const t0 = arcGap + arcSpan * (k       / arcSegs);
-          const t1 = arcGap + arcSpan * ((k + 1) / arcSegs);
-          drawLine(sv(mkArcPt(t0)), sv(mkArcPt(t1)), arcColor, 1.2);
-        }
-
-        // Arrowhead at the arc end — drawn in screen space for clean look.
-        // Sample two nearby arc points to derive the screen-space tangent.
-        const tEnd  = arcGap + arcSpan;
-        const scrnEnd = proj(sv(mkArcPt(tEnd)));
-        const scrnPre = proj(sv(mkArcPt(tEnd - 0.18)));
-        const adx = scrnEnd[0] - scrnPre[0], ady = scrnEnd[1] - scrnPre[1];
-        const alen = Math.sqrt(adx * adx + ady * ady);
-        if (alen > 0.5) {
-          const atx = adx / alen, aty = ady / alen;  // tangent unit vector
-          const anx = -aty,       any = atx;          // normal to tangent
-          // Solid filled triangle arrowhead
-          const hs = 4;   // arrowhead half-size in pixels
-          ctx.beginPath();
-          ctx.moveTo(scrnEnd[0] + atx * hs * 1.5,      scrnEnd[1] + aty * hs * 1.5);
-          ctx.lineTo(scrnEnd[0] - atx * hs + anx * hs, scrnEnd[1] - aty * hs + any * hs);
-          ctx.lineTo(scrnEnd[0] - atx * hs - anx * hs, scrnEnd[1] - aty * hs - any * hs);
-          ctx.closePath();
-          ctx.fillStyle = arcColor;
-          ctx.fill();
-        }
-      }
+    // Date tag beside the Earth, on the side away from the axis's "N".
+    pushLabel(() => {
+      const t = doyLabel(doyFromAngle(earthAngle));
+      if (nDx > 0.25) label(ePosS, t, 'rgba(255,255,255,0.9)', -26, 0, 'right', 13);
+      else            label(ePosS, t, 'rgba(255,255,255,0.9)',  26, 0, 'left',  13);
     });
-  });
+  }
+  lastScale = s;   // for angleFromPointer()
 
-  // ── Sort by depth and draw ───────────────────────────────────
-  drawList.sort((a,b) => a.depth - b.depth);
-  drawList.forEach(item => item.fn());
+  // ── Draw: back (dimmed) → disc layer → front → labels ─────────
+  const byDepth = (a,b) => a.depth - b.depth;   // stable: ties keep push order
+  back.sort(byDepth);
+  front.sort(byDepth);
+
+  // 1. Items the disc hides, dimmed so the disc reads as lying over them.
+  ctx.globalAlpha = DISC_BACK_ALPHA;
+  back.forEach(item => item.fn());
+  ctx.globalAlpha = 1;
+
+  // 2. The "Milky Way portrait" disc layer (see GALACTIC DISC section).
+  renderDiscLayer(GAL_R, s);
+  ctx.drawImage(discCanvas, 0, 0);
+
+  // 3. Everything in front of the disc.
+  front.forEach(item => item.fn());
+
+  // 4. Labels last, always on top so they stay readable.
+  labels.forEach(fn => fn());
 }
 
 // ═══════════════════════════════════════════════════════════════
 //  INTERACTION
 // ═══════════════════════════════════════════════════════════════
 
+// ── Dragging the Earth (2.0) ─────────────────────────────────
+// A drag that starts within HIT_R px of the Earth moves it along its orbit
+// instead of rotating the view.
+let earthDrag = false;
+const HIT_R = 30;   // px — generous touch target around the Earth
+function localXY(cx, cy) { const r = canvas.getBoundingClientRect(); return [cx - r.left, cy - r.top]; }
+function onEarth(cx, cy) {
+  if (!earthScreen) return false;
+  const [x, y] = localXY(cx, cy);
+  return Math.hypot(x - earthScreen[0], y - earthScreen[1]) < HIT_R;
+}
+function moveEarthTo(cx, cy) {
+  const [x, y] = localXY(cx, cy);
+  earthAngle = angleFromPointer(x, y);
+  syncSlider(); render();
+}
+
 function onMouseDown(e) {
+  if (onEarth(e.clientX, e.clientY)) { earthDrag = true; return; }
   dragging = true;
   lastX = e.clientX; lastY = e.clientY;
 }
 function onMouseMove(e) {
-  if (!dragging) return;
+  if (earthDrag) { moveEarthTo(e.clientX, e.clientY); return; }
+  // Not dragging: show a pointer cursor while hovering over the Earth.
+  if (!dragging) { canvas.style.cursor = onEarth(e.clientX, e.clientY) ? 'pointer' : ''; return; }
   const dx = e.clientX - lastX;
   const dy = e.clientY - lastY;
   rotY += dx * 0.007;
@@ -913,7 +1712,7 @@ function onMouseMove(e) {
   lastX = e.clientX; lastY = e.clientY;
   render();
 }
-function onMouseUp() { dragging = false; }
+function onMouseUp() { dragging = false; earthDrag = false; }
 
 function onWheel(e) {
   e.preventDefault();
@@ -925,6 +1724,7 @@ function onWheel(e) {
 // Touch support
 let lastTouchDist = null;
 function onTouchStart(e) {
+  if (e.touches.length === 1 && onEarth(e.touches[0].clientX, e.touches[0].clientY)) { earthDrag = true; e.preventDefault(); return; }
   if (e.touches.length === 1) {
     dragging = true;
     lastX = e.touches[0].clientX;
@@ -939,6 +1739,7 @@ function onTouchStart(e) {
 }
 function onTouchMove(e) {
   e.preventDefault();
+  if (earthDrag && e.touches.length === 1) { moveEarthTo(e.touches[0].clientX, e.touches[0].clientY); return; }
   if (e.touches.length === 1 && dragging) {
     const dx = e.touches[0].clientX - lastX;
     const dy = e.touches[0].clientY - lastY;
@@ -960,7 +1761,7 @@ function onTouchMove(e) {
     render();
   }
 }
-function onTouchEnd() { dragging = false; lastTouchDist = null; }
+function onTouchEnd() { dragging = false; earthDrag = false; lastTouchDist = null; }
 
 canvas.addEventListener('mousedown', onMouseDown);
 window.addEventListener('mousemove', onMouseMove);
@@ -970,12 +1771,32 @@ canvas.addEventListener('touchstart', onTouchStart, {passive: false});
 canvas.addEventListener('touchmove', onTouchMove, {passive: false});
 canvas.addEventListener('touchend', onTouchEnd);
 
-// Full reset — mirrors what page load does: restore default view state then render.
-// Used by the resize/orientationchange handlers so that a window resize in Safari
-// produces an identical result to a manual page refresh.
-function fullReset() {
-  rotX = DEFAULT_RX; rotY = DEFAULT_RY; zoom = 1.0;
+// ── Opening view (2.0) ───────────────────────────────────────
+// Start at DEFAULT_ZOOM and step down 0.01 at a time (not below 0.9) until
+// every season name is at least 70 px from the left/right edges and 24 px
+// from the top/bottom of the canvas. _fitState remembers the fitted view
+// so later refits (Details panel opening/closing) only happen while the
+// user hasn't moved the view since.
+let _fitState = null;
+function fitDefaultZoom() {
+  const mx = 70, my = 24;
+  for (zoom = DEFAULT_ZOOM; zoom > 0.9; zoom = Math.round((zoom - 0.01)*100)/100) {
+    render();
+    const cw = canvas.width, ch = canvas.height;
+    if (_seasonTipsS.every(p => p[0] > mx && p[0] < cw - mx && p[1] > my && p[1] < ch - my)) break;
+  }
   render();
+  _fitState = [rotX, rotY, zoom];
+}
+// True while the user hasn't rotated or zoomed since the last fit.
+const viewUntouched = () => _fitState && _fitState[0] === rotX && _fitState[1] === rotY && _fitState[2] === zoom;
+
+// Full reset — mirrors what page load does: restore the default view and
+// refit the zoom. Used by the resize/orientationchange handlers so that a
+// window resize in Safari produces an identical result to a manual refresh.
+function fullReset() {
+  rotX = DEFAULT_RX; rotY = DEFAULT_RY;
+  fitDefaultZoom();
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1000,9 +1821,34 @@ function scheduleReset(delay) {
 window.addEventListener('resize', () => scheduleReset(150));
 window.addEventListener('orientationchange', () => scheduleReset(275));
 
+// ── Timeline: date, day-of-year slider and Today button (2.0) ──
+// Synced both ways with the Earth: the slider moves the Earth, and
+// dragging the Earth moves the slider (syncSlider).
+const doyEl = document.getElementById('doy'), tlDate = document.getElementById('tlDate');
+function syncSlider() { const d = doyFromAngle(earthAngle); doyEl.value = d; tlDate.textContent = doyLabel(d); }
+doyEl.addEventListener('input', () => { earthAngle = angleFromDoy(+doyEl.value); tlDate.textContent = doyLabel(+doyEl.value); render(); });
+document.getElementById('today').addEventListener('click', () => { earthAngle = angleFromDoy(doyToday()); syncSlider(); render(); });
+syncSlider();
+
+// ── Details panel (2.0, was "How To…") ───────────────────────
+// Modeless: toggled by the Details button, closed with ✕ or the button.
+// Opens by itself on the first visit only; localStorage access is wrapped
+// in try/catch because Safari private mode and some iframes throw.
+const help = document.getElementById('help'), howto = document.getElementById('howto');
+function setHelp(open) {
+  help.hidden = !open; howto.setAttribute('aria-expanded', open);
+  try { localStorage.setItem('gv_help_seen', '1'); } catch (e) {}
+  // The canvas area changed size: refit if the view is still the fitted
+  // one, otherwise just redraw so the user's own view is kept.
+  requestAnimationFrame(() => viewUntouched() ? fitDefaultZoom() : render());
+}
+howto.addEventListener('click', () => setHelp(help.hidden));
+document.getElementById('helpX').addEventListener('click', () => setHelp(false));
+{ let seen = null; try { seen = localStorage.getItem('gv_help_seen'); } catch (e) {} if (!seen) setHelp(true); }
+
 // Initial render — one rAF lets the browser complete layout so
 // getBoundingClientRect() inside render() returns settled dimensions.
-requestAnimationFrame(() => render());
+requestAnimationFrame(() => fitDefaultZoom());
 </script>
 <!-- ═══════════════════════════════════════════════════════════════
      ANALYTICS — GoatCounter visit counter (added in v1.7.4)
