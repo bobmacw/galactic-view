@@ -1531,107 +1531,57 @@ function render() {
 
     // Remember where the Earth is on screen (for hit-testing the drag).
     earthScreen = proj(ePosS);
-    // Date tag beside the Earth.
-    pushLabel(() => {
-      label(ePosS, doyLabel(doyFromAngle(earthAngle)), 'rgba(255,255,255,0.9)', 26, 0, 'left', 13);
-    });
 
     // Small line from sun to Earth position (to show orbital connection)
     pushLine(0, SUN_POS, ePos, 'rgba(255,255,255,0.12)', 1, [2,4]);
 
+    // ── Earth rotation axis (2.0) ─────────────────────────────────
+    // Heavier and clearer than before; the curved rotation arrow is gone.
+    // A faint line runs through the globe (so the axis reads against the
+    // day/night shading); 22 px stubs stick out at each pole over a dark
+    // halo for contrast against the stars (north bright, south dimmer); a
+    // white dot marks the north pole and a bold "N" sits beyond the north
+    // tip. Grouped with the Earth (same side of the disc).
+    const R_PX    = 12.75;                 // sphere screen radius (px)
+    const surf    = R_PX / s;              // pole on the sphere surface, unit space
+    const stubLen = 22 / s;                // stub ≈ 22 screen px
+    const at = k => [ePos[0] + rotAxisN[0]*k, ePos[1] + rotAxisN[1]*k, ePos[2] + rotAxisN[2]*k];
+    const nBase = at(surf), nTip = at(surf + stubLen);
+    const sBase = at(-surf), sTip = at(-surf - stubLen);
+    // Screen direction from the Earth's centre out through the north tip:
+    // the "N" is pushed out along it, and the date tag goes on the other side.
+    const _pc = proj(ePosS), _pt = proj(sv(nTip));
+    let nDx = _pt[0] - _pc[0], nDy = _pt[1] - _pc[1];
+    { const dl = Math.hypot(nDx, nDy) || 1; nDx /= dl; nDy /= dl; }
+
     push(0, () => {
-      // ── Earth rotation axis indicator (all seasons) ──────────────
-      // Shows Earth's rotation axis as two short stubs protruding from the
-      // north and south poles of the sphere, plus a small CCW curved arrow
-      // at the north tip. Same rotAxisN orientation and styling for all seasons.
-      // Grouped with its Earth (same side of the disc) — it is only a few
-      // pixels across.
-      {
-        // The sphere is drawn at a fixed 15 screen-px radius regardless of
-        // zoom. Converting to unit space: poleOffset = (15+margin) / s ensures
-        // the stubs start visually outside the sphere at all zoom levels.
-        const poleOffset = (12.75 + 3) / s;   // unit-space offset to clear sphere
-        const stubLen    = 10 / s;          // stub length (≈10 screen px)
-
-        // North pole stub end-points in unit space, along +rotAxisN
-        const nBase = [
-          capturedEPos[0] + rotAxisN[0] * poleOffset,
-          capturedEPos[1] + rotAxisN[1] * poleOffset,
-          capturedEPos[2] + rotAxisN[2] * poleOffset,
-        ];
-        const nTip = [
-          capturedEPos[0] + rotAxisN[0] * (poleOffset + stubLen),
-          capturedEPos[1] + rotAxisN[1] * (poleOffset + stubLen),
-          capturedEPos[2] + rotAxisN[2] * (poleOffset + stubLen),
-        ];
-        // South pole stub end-points along -rotAxisN
-        const sBase = [
-          capturedEPos[0] - rotAxisN[0] * poleOffset,
-          capturedEPos[1] - rotAxisN[1] * poleOffset,
-          capturedEPos[2] - rotAxisN[2] * poleOffset,
-        ];
-        const sTip = [
-          capturedEPos[0] - rotAxisN[0] * (poleOffset + stubLen),
-          capturedEPos[1] - rotAxisN[1] * (poleOffset + stubLen),
-          capturedEPos[2] - rotAxisN[2] * (poleOffset + stubLen),
-        ];
-
-        const axisColor = 'rgba(255,255,255,0.65)';
-        drawLine(sv(nBase), sv(nTip), axisColor, 1.5);
-        drawLine(sv(sBase), sv(sTip), axisColor, 1.5);
-
-        // ── CCW rotation arc at north tip ─────────────────────────────
-        // Build an orthonormal basis {uVec, vVec} for the plane perpendicular
-        // to rotAxisN. By construction cross(uVec, vVec) = rotAxisN, so
-        // increasing arc angle is CCW when viewed from the +rotAxisN side
-        // (Earth's north pole) — matching Earth's actual west-to-east rotation.
-        let uVec = cross3(rotAxisN, [0, 1, 0]);
-        if (dot3(uVec, uVec) < 0.001) uVec = cross3(rotAxisN, [1, 0, 0]);
-        uVec = normalize(uVec);
-        const vVec = normalize(cross3(rotAxisN, uVec));
-
-        const arcR    = 7.9 / s;          // arc radius ≈ 7.9 screen px (+15% diameter)
-        const arcGap  = Math.PI * 0.22;  // gap at non-arrow end, keeping arrowhead visually separate
-        const arcSpan = Math.PI * 2 - arcGap;
-        const arcSegs = 16;
-        const arcColor = 'rgba(255,255,255,0.6)';
-
-        // Helper: 3D point on the arc at angle t, centered on nTip
-        const mkArcPt = t => [
-          nTip[0] + arcR * (Math.cos(t) * uVec[0] + Math.sin(t) * vVec[0]),
-          nTip[1] + arcR * (Math.cos(t) * uVec[1] + Math.sin(t) * vVec[1]),
-          nTip[2] + arcR * (Math.cos(t) * uVec[2] + Math.sin(t) * vVec[2]),
-        ];
-
-        // Draw arc as 3D line segments so it foreshortens with rotation
-        for (let k = 0; k < arcSegs; k++) {
-          const t0 = arcGap + arcSpan * (k       / arcSegs);
-          const t1 = arcGap + arcSpan * ((k + 1) / arcSegs);
-          drawLine(sv(mkArcPt(t0)), sv(mkArcPt(t1)), arcColor, 1.2);
-        }
-
-        // Arrowhead at the arc end — drawn in screen space for clean look.
-        // Sample two nearby arc points to derive the screen-space tangent.
-        const tEnd  = arcGap + arcSpan;
-        const scrnEnd = proj(sv(mkArcPt(tEnd)));
-        const scrnPre = proj(sv(mkArcPt(tEnd - 0.18)));
-        const adx = scrnEnd[0] - scrnPre[0], ady = scrnEnd[1] - scrnPre[1];
-        const alen = Math.sqrt(adx * adx + ady * ady);
-        if (alen > 0.5) {
-          const atx = adx / alen, aty = ady / alen;  // tangent unit vector
-          const anx = -aty,       any = atx;          // normal to tangent
-          // Solid filled triangle arrowhead
-          const hs = 4;   // arrowhead half-size in pixels
-          ctx.beginPath();
-          ctx.moveTo(scrnEnd[0] + atx * hs * 1.5,      scrnEnd[1] + aty * hs * 1.5);
-          ctx.lineTo(scrnEnd[0] - atx * hs + anx * hs, scrnEnd[1] - aty * hs + any * hs);
-          ctx.lineTo(scrnEnd[0] - atx * hs - anx * hs, scrnEnd[1] - aty * hs - any * hs);
-          ctx.closePath();
-          ctx.fillStyle = arcColor;
-          ctx.fill();
-        }
-      }
+      const halo = 'rgba(3,4,12,0.75)';
+      // through-line across the globe
+      drawLine(sv(sBase), sv(nBase), 'rgba(255,255,255,0.55)', 1.6);
+      // stubs: halo first, then the bright line
+      drawLine(sv(nBase), sv(nTip), halo, 5);
+      drawLine(sv(sBase), sv(sTip), halo, 5);
+      drawLine(sv(nBase), sv(nTip), 'rgba(255,255,255,0.95)', 2.4);
+      drawLine(sv(sBase), sv(sTip), 'rgba(255,255,255,0.6)', 2.0);
+      // "N" just beyond the north tip, with a dark outline
+      const pt = proj(sv(nTip));
+      ctx.save();
+      ctx.font = '700 14px "Space Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(3,4,12,0.9)';
+      ctx.strokeText('N', pt[0] + nDx*11, pt[1] + nDy*11);
+      ctx.fillStyle = '#ffffff'; ctx.fillText('N', pt[0] + nDx*11, pt[1] + nDy*11);
+      ctx.restore();
+      // white dot at the north pole
+      const pn = proj(sv(nBase));
+      ctx.beginPath(); ctx.arc(pn[0], pn[1], 2.2, 0, Math.PI*2); ctx.fillStyle = '#ffffff'; ctx.fill();
     }, earthBehind);
+
+    // Date tag beside the Earth, on the side away from the axis's "N".
+    pushLabel(() => {
+      const t = doyLabel(doyFromAngle(earthAngle));
+      if (nDx > 0.25) label(ePosS, t, 'rgba(255,255,255,0.9)', -26, 0, 'right', 13);
+      else            label(ePosS, t, 'rgba(255,255,255,0.9)',  26, 0, 'left',  13);
+    });
   }
   lastScale = s;   // for angleFromPointer()
 
