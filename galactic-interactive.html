@@ -168,6 +168,20 @@
     width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
   }
 
+
+  /* ── Moving Earth (2.0): the canvas sits in a flex:1 wrapper and fills it
+     absolutely, with the timeline strip (date, day-of-year slider, Today,
+     month labels) underneath. ── */
+  .main { flex-direction: row; }
+  .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+  .cwrap { flex: 1; min-height: 0; position: relative; }
+  .cwrap #canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .timeline { flex-shrink: 0; padding: 8px 24px 12px; border-top: 1px solid var(--border); background: var(--panel); }
+  .tl-row { display: flex; align-items: center; gap: 14px; }
+  .tl-date { font-size: 0.85rem; color: var(--bright); min-width: 4.2em; }
+  #doy { flex: 1; accent-color: #e8c87a; height: 32px; }
+  .tl-months { display: flex; justify-content: space-between; margin: 2px calc(5.6em + 14px) 0 calc(4.2em + 14px); font-size: 0.62rem; color: var(--label); }
+  .tl-btn { font: inherit; font-size: 0.78rem; color: var(--bright); background: #11162a; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; min-height: 36px; padding: 4px 12px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -195,7 +209,15 @@
 </header>
 
 <div class="main">
-  <canvas id="canvas"></canvas>
+  <div class="stage">
+    <div class="cwrap"><canvas id="canvas"></canvas></div>
+    <div class="timeline">
+      <div class="tl-row"><span class="tl-date" id="tlDate"></span>
+        <input type="range" id="doy" min="1" max="365" step="1" aria-label="Day of year">
+        <button id="today" class="tl-btn">Today</button></div>
+      <div class="tl-months"><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span></div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -425,6 +447,11 @@ const SEASONS = [
     quadrantOffY: -0.07,       // quadrant just above tip (bottom of two-line block)
   },
 ];
+
+// Earth orbit / ecliptic radius in unit space. Module-level (it used to be a
+// render() local) because the moving Earth's hit-testing and the sky card
+// need the same value outside render().
+const ORBIT_R = 0.15;
 
 // Compute Earth position on orbit for a given angle
 function earthOnOrbit(angle, orbitR) {
@@ -702,9 +729,64 @@ const stars = Array.from({length: STAR_COUNT}, () => ({
 let rotX = 0.21, rotY = -0.50;
 let zoom = 1.0;
 let dragging = false, lastX = 0, lastY = 0;
-let seasonVisible = [true, true, true, true];
 
 const DEFAULT_RX = 0.21, DEFAULT_RY = -0.50;
+
+// ═══════════════════════════════════════════════════════════════
+//  MOVING EARTH  (2.0)
+//  Why: the four fixed seasonal Earths are replaced by ONE Earth that the
+//  user moves through the year — by dragging it round its orbit or with
+//  the timeline slider — so the overhead view can be explored day by day.
+//
+//  Orbit-angle convention (as in SEASONS): winter solstice 0, autumn
+//  equinox π/2, summer solstice π, spring equinox 3π/2; the angle
+//  DECREASES with time. Day 172 (≈ June 21) maps to π.
+// ═══════════════════════════════════════════════════════════════
+const TWO_PI = 2*Math.PI;
+const wrapA = a => ((a % TWO_PI) + TWO_PI) % TWO_PI;
+// Day of year (1–365) → orbit angle, and back (rounded, wrapped to 1–365).
+function angleFromDoy(doy) { return wrapA(Math.PI - (doy - 172)/365.25*TWO_PI); }
+function doyFromAngle(a) {
+  const d = Math.round(172 + (Math.PI - a)/TWO_PI*365.25);
+  return ((d - 1) % 365 + 365) % 365 + 1;
+}
+// Today's day of year, clamped to 1–365 (Dec 31 of a leap year → 365).
+function doyToday() {
+  const n = new Date(), s0 = new Date(n.getFullYear(), 0, 0);
+  return Math.max(1, Math.min(365, Math.floor((n - s0)/864e5)));
+}
+// "Mar 21" style label. A fixed non-leap year keeps day ↔ date stable.
+function doyLabel(d) { return new Date(2026, 0, d).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}); }
+
+let earthAngle = angleFromDoy(doyToday());   // the app opens on today's date
+
+// Shortest angular distance between two orbit angles.
+const angDist = (a, b) => Math.abs(wrapA(a - b + Math.PI) - Math.PI);
+// Active season: the season nearest the Earth by orbit angle. It switches
+// at the halfway points (cross-quarter days, early Feb/May/Aug/Nov), with
+// 3° of hysteresis so it doesn't flicker when the Earth sits on a boundary.
+let _activeIdx = null;
+function activeSeason(a) {
+  let best = 0;
+  for (let i = 1; i < 4; i++) if (angDist(a, SEASONS[i].orbitAngle) < angDist(a, SEASONS[best].orbitAngle)) best = i;
+  if (_activeIdx !== null && _activeIdx !== best &&
+      angDist(a, SEASONS[_activeIdx].orbitAngle) < Math.PI/4 + 3*DEG) return _activeIdx;
+  return _activeIdx = best;
+}
+
+// Set by render() each frame, used to hit-test and drag the Earth.
+let earthScreen = null, lastScale = 1;
+// Orbit angle whose projected point (of 720 round the orbit) is nearest
+// the pointer — dragging the Earth slides it along its orbit.
+function angleFromPointer(px, py) {
+  let best = earthAngle, bd = Infinity;
+  for (let i = 0; i < 720; i++) {
+    const a = i/720*TWO_PI, q = proj(scale3(earthOnOrbit(a, ORBIT_R), lastScale));
+    const d = (q[0] - px)**2 + (q[1] - py)**2;
+    if (d < bd) { bd = d; best = a; }
+  }
+  return best;
+}
 
 // ═══════════════════════════════════════════════════════════════
 //  DISC LAYERING  (in front of / behind the galactic disc)
@@ -1111,7 +1193,7 @@ function render() {
 
   const GAL_R   = 1.32;  // galactic disk radius — 1.15 → 1.32 for the portrait disc, so it dominates the frame
   const CEQ_R   = 0.17;  // celestial equator radius — smaller (-15%)
-  const ORBIT_R = 0.15;  // Earth orbit/ecliptic radius — smaller (-15%)
+  // ORBIT_R (Earth orbit radius, 0.15) is now module-level — see GEOMETRY.
   const AXIS_L  = 0.50;  // galactic N/S axis — 0.62 → 0.50, keeps GAL. NORTH/SOUTH in frame with the bigger disc
   const ROT_L   = 0.24;  // rotation axis half-length — slightly smaller
   const ARROW_L = 0.52;  // seasonal view arrow length
@@ -1307,15 +1389,28 @@ function render() {
     // label(sv(eu), 'Orion Spur, ~26kly from core', 'rgba(255,255,255,0.65)', s*0.34, _earthLabelOffy + 14, 'left', 9);
   });
 
-  // ── Seasonal view arrows ─────────────────────────────────────
-  // Autumn's Earth sits below the galactic plane and Spring's above it, so
-  // each season's parts are classified separately: the Earth sphere and
-  // its little rotation-axis indicator by the Earth's position, the arrow
-  // shaft and the Sun–Earth tie line piece by piece, the arrowhead by the
-  // arrow tip. All keep the original depth 0 and original order.
-  SEASONS.forEach((s2, i) => {
-    if (!seasonVisible[i]) return;
-    const ePos = earthOnOrbit(s2.orbitAngle, ORBIT_R);
+  // ── Season markers on the orbit ──────────────────────────────
+  // (2.0) The four seasonal Earths are gone; each season's position is
+  // marked by a small dot in its colour (3 px), the active season's dot
+  // larger (5 px) with a 9 px ring.
+  const _act = activeSeason(earthAngle);
+  SEASONS.forEach((s3, j) => {
+    const p3 = earthOnOrbit(s3.orbitAngle, ORBIT_R);
+    const on = j === _act;
+    push(0, () => {
+      const q = dot(sv(p3), s3.color, on ? 5 : 3);
+      if (on) { ctx.beginPath(); ctx.arc(q[0], q[1], 9, 0, Math.PI*2); ctx.strokeStyle = s3.color; ctx.lineWidth = 1.5; ctx.stroke(); }
+    }, behind(p3));
+  });
+
+  // ── The moving Earth and its arrow ───────────────────────────
+  // One Earth at earthAngle, drawn in the active season's colour. Its
+  // parts are layered against the galactic disc separately: the sphere and
+  // its rotation-axis indicator by the Earth's position, the arrow shaft
+  // and the Sun–Earth tie line piece by piece, the arrowhead by its tip.
+  {
+    const s2 = SEASONS[_act];
+    const ePos = earthOnOrbit(earthAngle, ORBIT_R);
     const ePosS = sv(ePos);
     const arrowTip = nightViewArrow(ePos, scale3(s2.galBias, 0.5), ARROW_L);
     const arrowTipS = sv(arrowTip);
@@ -1346,6 +1441,13 @@ function render() {
     pushLabel(() => {
       label(arrowTipS, s2.name, s2.color, 0, s*(s2.labelOffY ?? -0.08), 'center', 16);
       label(arrowTipS, s2.quadrant, 'rgba(255,255,255,0.75)', 0, s*(s2.quadrantOffY ?? 0.10), 'center', 16);
+    });
+
+    // Remember where the Earth is on screen (for hit-testing the drag).
+    earthScreen = proj(ePosS);
+    // Date tag beside the Earth.
+    pushLabel(() => {
+      label(ePosS, doyLabel(doyFromAngle(earthAngle)), 'rgba(255,255,255,0.9)', 26, 0, 'left', 13);
     });
 
     // Small line from sun to Earth position (to show orbital connection)
@@ -1444,7 +1546,8 @@ function render() {
         }
       }
     }, earthBehind);
-  });
+  }
+  lastScale = s;   // for angleFromPointer()
 
   // ── Draw: back (dimmed) → disc layer → front → labels ─────────
   const byDepth = (a,b) => a.depth - b.depth;   // stable: ties keep push order
@@ -1471,12 +1574,32 @@ function render() {
 //  INTERACTION
 // ═══════════════════════════════════════════════════════════════
 
+// ── Dragging the Earth (2.0) ─────────────────────────────────
+// A drag that starts within HIT_R px of the Earth moves it along its orbit
+// instead of rotating the view.
+let earthDrag = false;
+const HIT_R = 30;   // px — generous touch target around the Earth
+function localXY(cx, cy) { const r = canvas.getBoundingClientRect(); return [cx - r.left, cy - r.top]; }
+function onEarth(cx, cy) {
+  if (!earthScreen) return false;
+  const [x, y] = localXY(cx, cy);
+  return Math.hypot(x - earthScreen[0], y - earthScreen[1]) < HIT_R;
+}
+function moveEarthTo(cx, cy) {
+  const [x, y] = localXY(cx, cy);
+  earthAngle = angleFromPointer(x, y);
+  syncSlider(); render();
+}
+
 function onMouseDown(e) {
+  if (onEarth(e.clientX, e.clientY)) { earthDrag = true; return; }
   dragging = true;
   lastX = e.clientX; lastY = e.clientY;
 }
 function onMouseMove(e) {
-  if (!dragging) return;
+  if (earthDrag) { moveEarthTo(e.clientX, e.clientY); return; }
+  // Not dragging: show a pointer cursor while hovering over the Earth.
+  if (!dragging) { canvas.style.cursor = onEarth(e.clientX, e.clientY) ? 'pointer' : ''; return; }
   const dx = e.clientX - lastX;
   const dy = e.clientY - lastY;
   rotY += dx * 0.007;
@@ -1485,7 +1608,7 @@ function onMouseMove(e) {
   lastX = e.clientX; lastY = e.clientY;
   render();
 }
-function onMouseUp() { dragging = false; }
+function onMouseUp() { dragging = false; earthDrag = false; }
 
 function onWheel(e) {
   e.preventDefault();
@@ -1497,6 +1620,7 @@ function onWheel(e) {
 // Touch support
 let lastTouchDist = null;
 function onTouchStart(e) {
+  if (e.touches.length === 1 && onEarth(e.touches[0].clientX, e.touches[0].clientY)) { earthDrag = true; e.preventDefault(); return; }
   if (e.touches.length === 1) {
     dragging = true;
     lastX = e.touches[0].clientX;
@@ -1511,6 +1635,7 @@ function onTouchStart(e) {
 }
 function onTouchMove(e) {
   e.preventDefault();
+  if (earthDrag && e.touches.length === 1) { moveEarthTo(e.touches[0].clientX, e.touches[0].clientY); return; }
   if (e.touches.length === 1 && dragging) {
     const dx = e.touches[0].clientX - lastX;
     const dy = e.touches[0].clientY - lastY;
@@ -1532,7 +1657,7 @@ function onTouchMove(e) {
     render();
   }
 }
-function onTouchEnd() { dragging = false; lastTouchDist = null; }
+function onTouchEnd() { dragging = false; earthDrag = false; lastTouchDist = null; }
 
 canvas.addEventListener('mousedown', onMouseDown);
 window.addEventListener('mousemove', onMouseMove);
@@ -1571,6 +1696,15 @@ function scheduleReset(delay) {
 
 window.addEventListener('resize', () => scheduleReset(150));
 window.addEventListener('orientationchange', () => scheduleReset(275));
+
+// ── Timeline: date, day-of-year slider and Today button (2.0) ──
+// Synced both ways with the Earth: the slider moves the Earth, and
+// dragging the Earth moves the slider (syncSlider).
+const doyEl = document.getElementById('doy'), tlDate = document.getElementById('tlDate');
+function syncSlider() { const d = doyFromAngle(earthAngle); doyEl.value = d; tlDate.textContent = doyLabel(d); }
+doyEl.addEventListener('input', () => { earthAngle = angleFromDoy(+doyEl.value); tlDate.textContent = doyLabel(+doyEl.value); render(); });
+document.getElementById('today').addEventListener('click', () => { earthAngle = angleFromDoy(doyToday()); syncSlider(); render(); });
+syncSlider();
 
 // Initial render — one rAF lets the browser complete layout so
 // getBoundingClientRect() inside render() returns settled dimensions.
