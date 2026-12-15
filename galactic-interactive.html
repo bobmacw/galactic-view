@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Galactic Geometry — Interactive 3D</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Space+Mono:wght@400;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300&family=Space+Mono:wght@400;700&display=swap');
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -181,6 +181,18 @@
   .tl-date { font-size: 0.85rem; color: var(--bright); min-width: 4.2em; }
   #doy { flex: 1; accent-color: #e8c87a; height: 32px; }
   .tl-months { display: flex; justify-content: space-between; margin: 2px calc(5.6em + 14px) 0 calc(4.2em + 14px); font-size: 0.62rem; color: var(--label); }
+  /* "Galaxy view from Earth" card (2.0): an HTML overlay, top-left of the
+     scene, describing the overhead view for the current date. Fixed width
+     so it doesn't jump as the wording changes; border in the active
+     season's colour (set from JS); no animation. */
+  .skycard { position: absolute; z-index: 3; left: clamp(12px, 2.6vw, 40px); top: 22px; width: 352px; max-width: 92%; background: rgba(8,11,24,.88); border: 1.5px solid rgba(255,255,255,.22); border-radius: 12px; padding: 12px 14px 12px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 1.22rem; line-height: 1.3; color: #f2f5fb; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  .skycard[hidden] { display: none; }
+  .sc-title { font-family: 'Space Mono', monospace; font-weight: 400; font-size: .82rem; letter-spacing: .08em; color: #eef2f8; margin-bottom: 3px; text-align: center; }
+  .sc-season { font-size: 1.55rem; }
+  .sc-date { font-family: 'Space Mono', monospace; font-weight: 400; font-size: .74rem; color: rgba(220,228,240,.8); margin-left: 8px; }
+  .sc-row { display: grid; grid-template-columns: 6.9em auto; gap: 8px; margin-top: 6px; }
+  .sc-over, .sc-band { white-space: pre; }
+  .sc-k { font-family: 'Space Mono', monospace; font-weight: 400; font-size: 1.02rem; color: #e8c87a; padding-top: 2px; }
   .tl-btn { font: inherit; font-size: 0.78rem; color: var(--bright); background: #11162a; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; min-height: 36px; padding: 4px 12px; cursor: pointer; }
 </style>
 </head>
@@ -216,6 +228,12 @@
         <input type="range" id="doy" min="1" max="365" step="1" aria-label="Day of year">
         <button id="today" class="tl-btn">Today</button></div>
       <div class="tl-months"><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span></div>
+    </div>
+    <div id="skycard" class="skycard" hidden>
+      <div class="sc-title">GALAXY VIEW FROM EARTH</div>
+      <div><span class="sc-season"></span> <span class="sc-date"></span></div>
+      <div class="sc-row"><span class="sc-k">Overhead:</span><span class="sc-over"></span></div>
+      <div class="sc-row"><span class="sc-k">Bright band:</span><span class="sc-band"></span></div>
     </div>
   </div>
 </div>
@@ -780,6 +798,40 @@ function skyAt(ePos) {
     band = {v, alt: Math.asin(dot3(v, Z))/DEG, az: (Math.atan2(dot3(v, E), dot3(v, N))/DEG + 360) % 360};
   }
   return {Z, N, E, band};
+}
+
+// ── "Galaxy view from Earth" card ───────────────────────────────
+// Words for the zenith Z relative to the galaxy: up = Z·galactic-north,
+// in = Z·toward-core (the core is at -X).
+function overheadWords(Z) {
+  const up = Z[1], io = -Z[0];
+  if (up >  0.85) return 'far above the disc · near its pole';
+  if (up < -0.85) return 'far below the disc · near its pole';
+  const v = up > 0.25 ? 'above the disc' : up < -0.25 ? 'below the disc' : 'along the disc';
+  const h = io > 0.25 ? 'toward the core' : io < -0.25 ? 'away from the core' : 'beside the core';
+  return v + ' · ' + h;
+}
+// Words for where the bright band is centred in the sky (from skyAt).
+function bandWords(b) {
+  if (!b) return 'below the horizon';
+  if (b.alt > 75) return 'overhead';
+  const pts = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  const d = pts[Math.round(b.az/22.5) % 16];
+  return (b.alt < 25 ? 'low in the ' : b.alt > 55 ? 'high in the ' : 'in the ') + d;
+}
+// Fill the card for the current Earth position and active season.
+// The two parts of the "Overhead" wording go on separate lines.
+function updateSkyCard(season) {
+  const el = document.getElementById('skycard');
+  const sk = skyAt(earthOnOrbit(earthAngle, ORBIT_R));
+  el.hidden = false;
+  const name = el.querySelector('.sc-season');
+  name.textContent = season.name;
+  name.style.color = season.color;
+  el.querySelector('.sc-date').textContent = doyLabel(doyFromAngle(earthAngle)) + ' · 10 pm · 42°N';
+  el.style.borderColor = season.color;
+  el.querySelector('.sc-over').textContent = overheadWords(sk.Z).replace(' · ', ',\n');
+  el.querySelector('.sc-band').textContent = bandWords(sk.band);
 }
 
 // Set by render() each frame, used to hit-test and drag the Earth.
@@ -1412,6 +1464,7 @@ function render() {
   // name is full strength on a rounded dark pill outlined in its colour;
   // the others are drawn at 45% opacity. All 17 px.
   const _act = activeSeason(earthAngle);
+  updateSkyCard(SEASONS[_act]);
   SEASONS.forEach((s3, j) => {
     const p3 = earthOnOrbit(s3.orbitAngle, ORBIT_R);
     const on = j === _act;
