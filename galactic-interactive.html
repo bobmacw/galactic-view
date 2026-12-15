@@ -210,11 +210,28 @@
     header { flex-wrap: wrap; row-gap: 6px; column-gap: 14px; }
     .header-info { order: 3; width: 100%; max-width: none; font-size: 1.12rem; }
     .header-info-sub { font-size: 1.05rem; margin-top: 0.15em; }
+    .howto-btn { margin: 0 0 0 auto; }
     .header-planes { order: 2; flex-direction: row; gap: 20px; width: 100%; }
     .header-planes .leg-item { margin-bottom: 0; }
   }
 
-  .tl-btn { font: inherit; font-size: 0.78rem; color: var(--bright); background: #11162a; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; min-height: 36px; padding: 4px 12px; cursor: pointer; }
+  .tl-btn, .howto-btn { font: inherit; font-size: 0.78rem; color: var(--bright); background: #11162a; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; min-height: 36px; padding: 4px 12px; cursor: pointer; }
+  /* "Details" button under the legend (gold, to stand out). */
+  .howto-btn { margin: 7px 0 0; min-height: 32px !important; padding: 3px 18px !important; font-size: 0.9rem !important; white-space: nowrap; color: #f6e2a8; background: #1a1d2e !important; border-color: rgba(240,212,140,.85) !important; align-self: flex-start; }
+  /* Details panel (2.0, was "How To…"): modeless — the scene stays usable.
+     A 330 px column on the right in landscape; a 38vh bottom sheet in
+     portrait (see the portrait media query). */
+  .help { width: 330px; flex-shrink: 0; background: var(--panel); border-left: 1px solid var(--border); overflow-y: auto; position: relative; z-index: 2; }
+  .help[hidden] { display: none; }
+  .help-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 6px; position: sticky; top: 0; background: rgb(5,8,18); }
+  .help h2 { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 1.4rem; }
+  .help-x { font-size: 1.1rem; color: var(--bright); background: none; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; width: 40px; height: 40px; cursor: pointer; }
+  .help-body { padding: 4px 16px 24px; font-family: 'Cormorant Garamond', serif; font-size: 1.05rem; line-height: 1.4; color: rgba(220,228,240,.92); }
+  .help h3 { font-family: 'Space Mono', monospace; font-size: 0.72rem; letter-spacing: .06em; color: #e8c87a; margin: 16px 0 4px; font-weight: 400; }
+  @media (orientation: portrait) {
+    .main { flex-direction: column; }
+    .help { width: auto; height: 38vh; border-left: 0; border-top: 1px solid var(--border); }
+  }
 </style>
 </head>
 <body>
@@ -238,6 +255,7 @@
       <div class="leg-swatch dashed" style="color: rgba(165,214,167,0.8);"></div>
       Ecliptic plane (Earth's orbit)
     </div>
+    <button id="howto" class="howto-btn" aria-expanded="false">Details</button>
   </div>
 </header>
 
@@ -257,6 +275,24 @@
       <div class="sc-row"><span class="sc-k">Bright band:</span><span class="sc-band"></span></div>
     </div>
   </div>
+  <aside id="help" class="help" hidden>
+    <div class="help-head"><h2>Details</h2><button id="helpX" class="help-x" aria-label="Close">✕</button></div>
+    <div class="help-body">
+      <h3>What you're looking at</h3>
+      <p>A model of the Milky Way's disc, with our Sun about halfway out from the core. The small dashed ring is Earth's orbit, tilted about 60° to the galactic disc. Nothing is to scale — the solar system is enlarged enormously so you can see it.</p>
+      <h3>Move through the year</h3>
+      <p>Drag the Earth around its orbit, or use the slider below. The date shows beside the Earth. Tap <b>Today</b> to jump back to tonight.</p>
+      <h3>What the arrow means</h3>
+      <p>The arrow points straight overhead — what you see when you look up at 10 pm from about 42°N on that date. Every star you see is part of the Milky Way; the arrow shows which way you're looking <i>through</i> it.</p>
+      <h3>Reading the label</h3>
+      <p><b>Overhead</b> describes that direction relative to the disc: <i>above</i> or <i>below</i> the disc (out through its thin side, fewer stars), <i>along</i> the disc (through its thickness, the bright band), and <i>toward</i> or <i>away from</i> the core.</p>
+      <p><b>Bright band</b> tells you where in your sky to find the brightest part of the Milky Way at that time — a compass direction and how high to look.</p>
+      <h3>The four seasons</h3>
+      <p>The highlighted season switches halfway between seasons — early February, May, August and November. The words update continuously as you move the Earth.</p>
+      <h3>Rotate and zoom</h3>
+      <p>Drag anywhere except the Earth to turn the view. Pinch or scroll to zoom. Things on the far side of the disc are drawn dimmer, under it.</p>
+    </div>
+  </aside>
 </div>
 
 <script>
@@ -1762,6 +1798,20 @@ function syncSlider() { const d = doyFromAngle(earthAngle); doyEl.value = d; tlD
 doyEl.addEventListener('input', () => { earthAngle = angleFromDoy(+doyEl.value); tlDate.textContent = doyLabel(+doyEl.value); render(); });
 document.getElementById('today').addEventListener('click', () => { earthAngle = angleFromDoy(doyToday()); syncSlider(); render(); });
 syncSlider();
+
+// ── Details panel (2.0, was "How To…") ───────────────────────
+// Modeless: toggled by the Details button, closed with ✕ or the button.
+// Opens by itself on the first visit only; localStorage access is wrapped
+// in try/catch because Safari private mode and some iframes throw.
+const help = document.getElementById('help'), howto = document.getElementById('howto');
+function setHelp(open) {
+  help.hidden = !open; howto.setAttribute('aria-expanded', open);
+  try { localStorage.setItem('gv_help_seen', '1'); } catch (e) {}
+  requestAnimationFrame(() => render());   // the canvas area changed size
+}
+howto.addEventListener('click', () => setHelp(help.hidden));
+document.getElementById('helpX').addEventListener('click', () => setHelp(false));
+{ let seen = null; try { seen = localStorage.getItem('gv_help_seen'); } catch (e) {} if (!seen) setHelp(true); }
 
 // Initial render — one rAF lets the browser complete layout so
 // getBoundingClientRect() inside render() returns settled dimensions.
