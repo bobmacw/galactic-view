@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>The Milky Way Through the Seasons — Galactic Geometry</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300&family=Space+Mono:wght@400;700&display=swap');
@@ -21,7 +21,13 @@
     background: var(--void);
     color: var(--bright);
     font-family: 'Space Mono', monospace;
+    /* 2.0.1 hotfix: on iPad/iPhone Safari and Chrome, 100vh is the height
+       with the browser toolbars hidden, so with overflow:hidden the bottom
+       of the page (the timeline strip) was cut off under the toolbar.
+       100dvh is the visible viewport; 100vh stays as the fallback for
+       browsers that don't know dvh (they ignore the second line). */
     height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -172,6 +178,11 @@
   .cwrap { flex: 1; min-height: 0; position: relative; }
   .cwrap #canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .timeline { flex-shrink: 0; padding: 8px 24px 12px; border-top: 1px solid var(--border); background: var(--panel); }
+  /* 2.0.1 hotfix: with viewport-fit=cover the page can run under the
+     iPhone home indicator, so add the bottom safe-area inset. It is added
+     to the original 12px (not replacing it) so desktops, where the inset
+     is 0, keep their spacing. */
+  .timeline { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   .tl-row { display: flex; align-items: center; gap: 14px; }
   .tl-date { font-size: 0.85rem; color: var(--bright); min-width: 4.2em; }
   #doy { flex: 1; accent-color: #e8c87a; height: 32px; }
@@ -303,11 +314,8 @@
 //    Minor — a few new features or major bug fixes
 //    Patch — minor bug fixes, smallest increment
 // ═══════════════════════════════════════════════════════════════
-// Simplify earth rendering - remove axix and poles, show shade instead.
-// 2.0.0 — Milky Way portrait disc; one movable Earth with a timeline;
-//   overhead arrow (10 pm, 42°N) and "Galaxy view from Earth" card;
-//   new masthead header; Details panel; Earth-axis sign fix.
-const VERSION = "2.0.0";
+// 2.0.1 — Fix timeline hidden under mobile browser toolbars.
+const VERSION = "2.0.1";
 document.getElementById('versionDisplay').textContent = `v${VERSION}`;
 // ═══════════════════════════════════════════════════════════════
 //  3D MATH
@@ -518,8 +526,8 @@ function earthOnOrbit(angle, orbitR) {
 //  said nothing about what the plane *is*. It is replaced by a translucent,
 //  star-filled disc with a bar, spiral arms, rose star-forming patches and
 //  dark dust lanes, so it reads as the Milky Way while staying clearly a
-//  model (not to scale). Ported from lab/disc-lab.html, approach D
-//  ("Milky Way portrait"): gen('portrait') → makePortraitDisc(),
+//  model (not to scale). Based on the "Milky Way portrait" design:
+//  gen('portrait') → makePortraitDisc(),
 //  renderDisc() → renderDiscLayer(). The mockup's own orthographic
 //  projection is NOT used: particles go through the app's rotation and
 //  project() maths so the disc lines up exactly with every other element.
