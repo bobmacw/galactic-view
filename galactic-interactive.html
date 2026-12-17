@@ -225,24 +225,67 @@
     .header-planes { order: 2; flex-direction: row; gap: 20px; width: 100%; }
     .header-planes .leg-item { margin-bottom: 0; }
   }
+  /* Phones: the legend row (two items + the button) is wider than an
+     iPhone screen, which made the whole page lay out wider and get zoomed
+     out — and pushed the centred welcome card partly off-screen. Let that
+     row wrap so the page stays at the device width. */
+  @media (max-width: 560px) {
+    .header-planes { flex-wrap: wrap; row-gap: 6px; column-gap: 16px; }
+    .leg-item { white-space: normal; }
+  }
 
   .tl-btn, .howto-btn { font: inherit; font-size: 0.78rem; color: var(--bright); background: #11162a; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; min-height: 36px; padding: 4px 12px; cursor: pointer; }
-  /* "Details" button under the legend (gold, to stand out). */
+  /* "How to Use" button under the legend (gold, to stand out); was "Details" in 2.0. It now opens the welcome card. */
   .howto-btn { margin: 7px 0 0; min-height: 32px !important; padding: 3px 18px !important; font-size: 0.9rem !important; white-space: nowrap; color: #f6e2a8; background: #1a1d2e !important; border-color: rgba(240,212,140,.85) !important; align-self: flex-start; }
-  /* Details panel (2.0, was "How To…"): modeless — the scene stays usable.
-     A 330 px column on the right in landscape; a 38vh bottom sheet in
-     portrait (see the portrait media query). */
-  .help { width: 330px; flex-shrink: 0; background: var(--panel); border-left: 1px solid var(--border); overflow-y: auto; position: relative; z-index: 2; }
-  .help[hidden] { display: none; }
-  .help-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 6px; position: sticky; top: 0; background: rgb(5,8,18); }
-  .help h2 { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 1.4rem; }
-  .help-x { font-size: 1.1rem; color: var(--bright); background: none; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; width: 40px; height: 40px; cursor: pointer; }
-  .help-body { padding: 4px 16px 24px; font-family: 'Cormorant Garamond', serif; font-size: 1.05rem; line-height: 1.4; color: rgba(220,228,240,.92); }
-  .help h3 { font-family: 'Space Mono', monospace; font-size: 0.72rem; letter-spacing: .06em; color: #e8c87a; margin: 16px 0 4px; font-weight: 400; }
-  @media (orientation: portrait) {
-    .main { flex-direction: column; }
-    .help { width: auto; height: 38vh; border-left: 0; border-top: 1px solid var(--border); }
-  }
+  /* ═══════════════════════════════════════════════════════════════
+     WELCOME / HOW TO USE CARD (feature-welcome-card)
+     Why: the 2.0 Details side panel squeezed the model into a narrower
+     column (or a 38vh bottom sheet on portrait iPad) whenever it was open,
+     and first-time visitors weren't told what the model is for. It is
+     replaced by one centred card over the page: shown on the first visit,
+     reopened any time with "How to Use". The card is a flex column so the
+     text scrolls while the Explore Now button and footer stay visible.
+     ═══════════════════════════════════════════════════════════════ */
+  .welcome { position: fixed; inset: 0; z-index: 20; background: rgba(3,4,12,.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .welcome[hidden] { display: none; }
+  .wc-card { position: relative; width: 100%; max-width: 500px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); display: flex; flex-direction: column; background: rgba(8,11,24,.96); border: 1px solid rgba(240,212,140,.55); border-radius: 14px; padding: 26px 28px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.6); color: rgba(220,228,240,.92); }
+  /* ✕ — same look as the old Details panel's close button. */
+  .wc-x { position: absolute; top: 10px; right: 10px; z-index: 2; font-size: 1.1rem; color: var(--bright); background: none; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; width: 40px; height: 40px; cursor: pointer; }
+  /* Scrolling text area; min-height:0 lets it shrink inside the flex column. */
+  .wc-wrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .wc-text { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; font-family: 'Cormorant Garamond', serif; padding-right: 4px; }
+  .wc-text h2 { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 1.75rem; line-height: 1.15; color: #fff; margin: 0 44px 10px 0; }
+  .wc-purpose { font-size: 1.2rem; line-height: 1.35; margin: 0 0 6px; }
+  .wc-label { font-family: 'Space Mono', monospace; font-size: .7rem; letter-spacing: .06em; color: #e8c87a; margin: 16px 0 6px; }
+  .wc-sub { font-family: 'Space Mono', monospace; font-size: .68rem; letter-spacing: .06em; color: #e8c87a; margin: 12px 0 3px; }
+  .wc-list { list-style: none; margin: 0; padding: 0; font-size: 1.1rem; line-height: 1.35; }
+  .wc-list li { position: relative; padding-left: 1.1em; margin-bottom: 6px; }
+  .wc-list li::before { content: '•'; position: absolute; left: 0; color: #e8c87a; }
+  .wc-text p.wc-body { font-size: 1.05rem; line-height: 1.4; margin: 0 0 6px; }
+  /* Inline copy of the full-screen icon, framed like the real button. */
+  .wc-icon { display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em; vertical-align: -0.4em; border: 1px solid rgba(255,255,255,.3); border-radius: 5px; background: #11162a; color: var(--bright); }
+  .wc-icon svg { width: 1.25em; height: 1.25em; }
+  .wc-go { flex-shrink: 0; width: 100%; min-height: 48px; margin-top: 16px; font-family: 'Space Mono', monospace; font-size: 1rem; color: #1a1406; background: #f0d48c; border: 0; border-radius: 10px; cursor: pointer; }
+  .wc-foot { flex-shrink: 0; margin-top: 10px; text-align: center; font-family: 'Space Mono', monospace; font-size: .7rem; color: var(--label); }
+  .wc-foot b { color: #f6e2a8; font-weight: 700; }
+  /* ── Scroll cue: iPad/iPhone hide scroll bars, so when the text overflows
+     the bottom 56 px fades into the card and a "More ↓" pill appears.
+     .wc-wrap gets .more only while there is more text below (set in JS). */
+  .wc-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; pointer-events: none; background: linear-gradient(rgba(8,11,24,0), rgba(8,11,24,.96)); display: none; }
+  .wc-more { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-family: 'Space Mono', monospace; font-size: .7rem; color: #f6e2a8; background: rgba(26,29,46,.95); border: 1px solid rgba(240,212,140,.6); border-radius: 999px; padding: 4px 14px; cursor: pointer; display: none; }
+  .wc-wrap.more .wc-fade, .wc-wrap.more .wc-more { display: block; }
+
+  /* ═══════════════════════════════════════════════════════════════
+     FULL SCREEN (in-page mode)
+     Why: on an iPad the masthead and three-column header take a good
+     share of the height. body.fullview hides them so the model, the sky
+     card and the timeline slider get the whole screen. Not the browser
+     Fullscreen API (unsupported on iPhone, and it would also hide Safari's
+     own controls); just a layout mode.
+     ═══════════════════════════════════════════════════════════════ */
+  .fs-btn { position: absolute; top: 14px; right: 14px; z-index: 4; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; padding: 0; color: var(--bright); background: rgba(17,22,42,.85); border: 1px solid rgba(255,255,255,.22); border-radius: 9px; cursor: pointer; }
+  .fs-btn svg { width: 20px; height: 20px; }
+  body.fullview .masthead, body.fullview header { display: none; }
 </style>
 </head>
 <body>
@@ -254,7 +297,7 @@
     <div class="version-display" id="versionDisplay"></div>
   </div>
   <div class="header-info">
-    Drag the Earth — or use the slider — to move through the year. Drag anywhere else to rotate the view.
+    Drag the Earth — or use the slider — to move through the year. Drag anywhere else to turn the whole view.
     <div class="header-info-sub">Arrow = what's straight overhead at 10 pm, seen from 42°N</div>
   </div>
   <div class="header-planes">
@@ -266,13 +309,15 @@
       <div class="leg-swatch dashed" style="color: rgba(165,214,167,0.8);"></div>
       Ecliptic plane (Earth's orbit)
     </div>
-    <button id="howto" class="howto-btn" aria-expanded="false">Details</button>
+    <button id="howto" class="howto-btn" aria-expanded="false" aria-controls="welcome">How to Use</button>
   </div>
 </header>
 
 <div class="main">
   <div class="stage">
-    <div class="cwrap"><canvas id="canvas"></canvas></div>
+    <div class="cwrap"><canvas id="canvas"></canvas>
+      <!-- Full-screen toggle (see FULL SCREEN); icon swapped in JS. -->
+      <button id="fsBtn" class="fs-btn" aria-label="Full screen" title="Full screen" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button></div>
     <div class="timeline">
       <div class="tl-row"><span class="tl-date" id="tlDate"></span>
         <input type="range" id="doy" min="1" max="365" step="1" aria-label="Day of year">
@@ -286,24 +331,38 @@
       <div class="sc-row"><span class="sc-k">Bright band:</span><span class="sc-band"></span></div>
     </div>
   </div>
-  <aside id="help" class="help" hidden>
-    <div class="help-head"><h2>Details</h2><button id="helpX" class="help-x" aria-label="Close">✕</button></div>
-    <div class="help-body">
-      <h3>What you're looking at</h3>
-      <p>A model of the Milky Way's disc, with our Sun about halfway out from the core. The small dashed ring is Earth's orbit, tilted about 60° to the galactic disc. Nothing is to scale — the solar system is enlarged enormously so you can see it.</p>
-      <h3>Move through the year</h3>
-      <p>Drag the Earth around its orbit, or use the slider below. The date shows beside the Earth. Tap <b>Today</b> to jump back to tonight.</p>
-      <h3>What the arrow means</h3>
-      <p>The arrow points straight overhead — what you see when you look up at 10 pm from about 42°N on that date. Every star you see is part of the Milky Way; the arrow shows which way you're looking <i>through</i> it.</p>
-      <h3>Reading the label</h3>
-      <p><b>Overhead</b> describes that direction relative to the disc: <i>above</i> or <i>below</i> the disc (out through its thin side, fewer stars), <i>along</i> the disc (through its thickness, the bright band), and <i>toward</i> or <i>away from</i> the core.</p>
-      <p><b>Bright band</b> tells you where in your sky to find the brightest part of the Milky Way at that time — a compass direction and how high to look.</p>
-      <h3>The four seasons</h3>
-      <p>The highlighted season switches halfway between seasons — early February, May, August and November. The words update continuously as you move the Earth.</p>
-      <h3>Rotate and zoom</h3>
-      <p>Drag anywhere except the Earth to turn the view. Pinch or scroll to zoom. Things on the far side of the disc are drawn dimmer, under it.</p>
+</div>
+
+<!-- Welcome / How to Use card (see WELCOME CARD in the CSS and script). -->
+<div id="welcome" class="welcome" hidden>
+  <div class="wc-card" role="dialog" aria-modal="true" aria-labelledby="wcTitle">
+    <button id="wcX" class="wc-x" aria-label="Close">✕</button>
+    <div class="wc-wrap" id="wcWrap">
+      <div class="wc-text" id="wcText">
+        <h2 id="wcTitle">The Milky Way Through the Seasons</h2>
+        <p class="wc-purpose">Every star you see at night is part of our galaxy, the Milky Way. This model shows how Earth sits inside its disc, so you can tell which part of the galaxy you're looking into on any night of the year.</p>
+        <div class="wc-label">HOW TO USE IT</div>
+        <ul class="wc-list">
+          <li>Drag the Earth, or use the slider at the bottom, to move through the year.</li>
+          <li>Drag anywhere else to turn the whole view; pinch or scroll to zoom.</li>
+          <li>Tap <span class="wc-icon" role="img" aria-label="the full-screen button"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></span> at the top right for full screen — just the model, the card and the slider. Tap it again to bring the top back.</li>
+          <li>The arrow and the card show what's overhead at 10 pm from 42°N, and where to find the bright band of the Milky Way.</li>
+        </ul>
+        <div class="wc-label">MORE DETAIL</div>
+        <div class="wc-sub">What you're looking at</div>
+        <p class="wc-body">A model of the Milky Way's disc, with our Sun about halfway out from the core. The small dashed ring is Earth's orbit, tilted about 60° to the galactic disc. Nothing is to scale — the solar system is enlarged enormously so you can see it.</p>
+        <div class="wc-sub">What the arrow means</div>
+        <p class="wc-body">The arrow points straight overhead — what you see when you look up at 10 pm from about 42°N on that date. It shows which way you're looking <i>through</i> the galaxy.</p>
+        <div class="wc-sub">Reading the card</div>
+        <p class="wc-body"><b>Overhead</b> describes that direction relative to the disc: <i>above</i> or <i>below</i> the disc (out through its thin side, fewer stars), <i>along</i> the disc (through its thickness, the bright band), and <i>toward</i> or <i>away from</i> the core.</p>
+        <p class="wc-body"><b>Bright band</b> tells you where in your sky to find the brightest part of the Milky Way at that time — a compass direction and how high to look.</p>
+      </div>
+      <div class="wc-fade"></div>
+      <button id="wcMore" class="wc-more" tabindex="-1">More ↓</button>
     </div>
-  </aside>
+    <button id="wcGo" class="wc-go">Explore Now</button>
+    <div class="wc-foot">Reopen this anytime with <b>How to Use</b></div>
+  </div>
 </div>
 
 <script>
@@ -1783,7 +1842,7 @@ canvas.addEventListener('touchend', onTouchEnd);
 // Start at DEFAULT_ZOOM and step down 0.01 at a time (not below 0.9) until
 // every season name is at least 70 px from the left/right edges and 24 px
 // from the top/bottom of the canvas. _fitState remembers the fitted view
-// so later refits (Details panel opening/closing) only happen while the
+// so later refits (full screen on/off) only happen while the
 // user hasn't moved the view since.
 let _fitState = null;
 function fitDefaultZoom() {
@@ -1838,21 +1897,79 @@ doyEl.addEventListener('input', () => { earthAngle = angleFromDoy(+doyEl.value);
 document.getElementById('today').addEventListener('click', () => { earthAngle = angleFromDoy(doyToday()); syncSlider(); render(); });
 syncSlider();
 
-// ── Details panel (2.0, was "How To…") ───────────────────────
-// Modeless: toggled by the Details button, closed with ✕ or the button.
-// Opens by itself on the first visit only; localStorage access is wrapped
-// in try/catch because Safari private mode and some iframes throw.
-const help = document.getElementById('help'), howto = document.getElementById('howto');
-function setHelp(open) {
-  help.hidden = !open; howto.setAttribute('aria-expanded', open);
-  try { localStorage.setItem('gv_help_seen', '1'); } catch (e) {}
-  // The canvas area changed size: refit if the view is still the fitted
-  // one, otherwise just redraw so the user's own view is kept.
+// ═══════════════════════════════════════════════════════════════
+//  WELCOME CARD (replaces the 2.0 Details side panel)
+//  Why: one centred card explains the model's purpose and controls without
+//  shrinking the canvas. It is modal (dim backdrop, aria-modal) and opens
+//  by itself only on the first visit on a device; "How to Use" reopens it,
+//  scrolled back to the top. Closed by Explore Now, ✕, a tap on the dim
+//  backdrop or Esc; focus then returns to How to Use. localStorage is
+//  wrapped in try/catch because Safari private mode and some iframes throw.
+//  The canvas does not change size when the card opens or closes (it is an
+//  overlay), so no refit is needed here.
+// ═══════════════════════════════════════════════════════════════
+const welcome = document.getElementById('welcome'), howto = document.getElementById('howto');
+const wcWrap = document.getElementById('wcWrap'), wcText = document.getElementById('wcText');
+
+// Scroll cue: show the fade and the "More ↓" pill only while the text
+// overflows and the reader is not yet at the end (2 px slack for rounding).
+function updateMoreCue() {
+  const more = !welcome.hidden && wcText.scrollTop + wcText.clientHeight < wcText.scrollHeight - 2;
+  wcWrap.classList.toggle('more', more);
+}
+function setWelcome(open) {
+  welcome.hidden = !open;
+  howto.setAttribute('aria-expanded', open);
+  if (open) {
+    try { localStorage.setItem('gv_welcome_seen', '1'); } catch (e) {}
+    wcText.scrollTop = 0;
+    updateMoreCue();
+    document.getElementById('wcGo').focus({ preventScroll: true });
+  } else {
+    wcWrap.classList.remove('more');
+    howto.focus({ preventScroll: true });
+  }
+}
+howto.addEventListener('click', () => setWelcome(true));
+document.getElementById('wcGo').addEventListener('click', () => setWelcome(false));
+document.getElementById('wcX').addEventListener('click', () => setWelcome(false));
+// Only a tap on the dim backdrop itself closes it, not one inside the card.
+welcome.addEventListener('click', e => { if (e.target === welcome) setWelcome(false); });
+wcText.addEventListener('scroll', updateMoreCue, { passive: true });
+window.addEventListener('resize', updateMoreCue);
+// "More ↓" goes to the very end in one go, so a second cue never appears.
+document.getElementById('wcMore').addEventListener('click', () =>
+  wcText.scrollTo({ top: wcText.scrollHeight, behavior: 'smooth' }));
+// Fonts arriving late change the text height: recheck once they're in.
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateMoreCue);
+{ let seen = null; try { seen = localStorage.getItem('gv_welcome_seen'); } catch (e) {} if (!seen) setWelcome(true); }
+
+// ═══════════════════════════════════════════════════════════════
+//  FULL SCREEN (in-page mode — see the CSS banner for why)
+//  Toggles body.fullview, which hides the masthead and header; the sky
+//  card, model and timeline stay. The canvas grows, so refit while the
+//  view is still the default one, otherwise just redraw at the user's view.
+// ═══════════════════════════════════════════════════════════════
+const fsBtn = document.getElementById('fsBtn');
+const FS_ENTER = 'M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5';   // four outward corners
+const FS_EXIT  = 'M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5';   // four inward corners
+function setFullView(on) {
+  document.body.classList.toggle('fullview', on);
+  fsBtn.querySelector('path').setAttribute('d', on ? FS_EXIT : FS_ENTER);
+  const t = on ? 'Exit full screen' : 'Full screen';
+  fsBtn.setAttribute('aria-label', t); fsBtn.title = t;
+  fsBtn.setAttribute('aria-pressed', on);
   requestAnimationFrame(() => viewUntouched() ? fitDefaultZoom() : render());
 }
-howto.addEventListener('click', () => setHelp(help.hidden));
-document.getElementById('helpX').addEventListener('click', () => setHelp(false));
-{ let seen = null; try { seen = localStorage.getItem('gv_help_seen'); } catch (e) {} if (!seen) setHelp(true); }
+fsBtn.addEventListener('click', () => setFullView(!document.body.classList.contains('fullview')));
+
+// Esc closes the welcome card first; only when it is closed does Esc
+// leave full screen.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!welcome.hidden) setWelcome(false);
+  else if (document.body.classList.contains('fullview')) setFullView(false);
+});
 
 // Initial render — one rAF lets the browser complete layout so
 // getBoundingClientRect() inside render() returns settled dimensions.
