@@ -248,20 +248,26 @@
      ═══════════════════════════════════════════════════════════════ */
   .welcome { position: fixed; inset: 0; z-index: 20; background: rgba(3,4,12,.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
   .welcome[hidden] { display: none; }
-  .wc-card { position: relative; width: 100%; max-width: 500px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); display: flex; flex-direction: column; background: rgba(8,11,24,.96); border: 1px solid rgba(240,212,140,.55); border-radius: 14px; padding: 26px 28px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.6); color: rgba(220,228,240,.92); }
-  /* ✕ — same look as the old Details panel's close button. */
-  .wc-x { position: absolute; top: 10px; right: 10px; z-index: 2; font-size: 1.1rem; color: var(--bright); background: none; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; width: 40px; height: 40px; cursor: pointer; }
+  .wc-card { position: relative; width: 100%; max-width: 560px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); display: flex; flex-direction: column; background: rgba(8,11,24,.96); border: 1px solid rgba(240,212,140,.55); border-radius: 14px; padding: 26px 28px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.6); color: rgba(220,228,240,.92); }
+  /* ✕ — same look as the old Details panel's close button, but with a
+     solid background so text scrolling underneath doesn't show through it. */
+  .wc-x { position: absolute; top: 10px; right: 10px; z-index: 2; font-size: 1.1rem; color: var(--bright); border: 1px solid rgba(255,255,255,.2); border-radius: 8px; width: 40px; height: 40px; cursor: pointer; background: #080b18; }
   /* Scrolling text area; min-height:0 lets it shrink inside the flex column. */
   .wc-wrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .wc-text { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; font-family: 'Cormorant Garamond', serif; padding-right: 4px; }
   .wc-text h2 { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 1.75rem; line-height: 1.15; color: #fff; margin: 0 44px 10px 0; }
   .wc-purpose { font-size: 1.2rem; line-height: 1.35; margin: 0 0 6px; }
   .wc-label { font-family: 'Space Mono', monospace; font-size: .7rem; letter-spacing: .06em; color: #e8c87a; margin: 16px 0 6px; }
-  .wc-sub { font-family: 'Space Mono', monospace; font-size: .68rem; letter-spacing: .06em; color: #e8c87a; margin: 12px 0 3px; }
+  /* Sub-labels .75rem (was .68rem) to stay in proportion with the larger body text. */
+  .wc-sub { font-family: 'Space Mono', monospace; font-size: .75rem; letter-spacing: .06em; color: #e8c87a; margin: 12px 0 3px; }
   .wc-list { list-style: none; margin: 0; padding: 0; font-size: 1.1rem; line-height: 1.35; }
   .wc-list li { position: relative; padding-left: 1.1em; margin-bottom: 6px; }
   .wc-list li::before { content: '•'; position: absolute; left: 0; color: #e8c87a; }
-  .wc-text p.wc-body { font-size: 1.05rem; line-height: 1.4; margin: 0 0 6px; }
+  /* MORE DETAIL body text at the same 1.2rem as the opening paragraph
+     (was 1.05rem) so it is comfortable to read; the wider card (560px,
+     was 500px) gives back the height, so iPad landscape scrolls slightly
+     less than before and 1440x1100 still fits without a cue. */
+  .wc-text p.wc-body { font-size: 1.2rem; line-height: 1.4; margin: 0 0 6px; }
   /* Inline copy of the full-screen icon, framed like the real button. */
   .wc-icon { display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em; vertical-align: -0.4em; border: 1px solid rgba(255,255,255,.3); border-radius: 5px; background: #11162a; color: var(--bright); }
   .wc-icon svg { width: 1.25em; height: 1.25em; }
